@@ -80,16 +80,16 @@ Small changes and research tasks (`Type: small-change`, `Type: research`) skip t
 
 ## 4. Follow-ups
 
-- The user's addition or change belongs to a worker's task: `hc send <slug> "CHANGE (user, verbatim): <their words>"`. It may be busy; the message queues behind its current turn.
+- The user's addition or change belongs to a worker's task. If that worker is still running (waiting at the plan gate, implementing, or blocked), send `hc send <slug> "CHANGE (user, verbatim): <their words>"`; it may be busy, and the message queues behind its current turn. If it has been reclaimed (`hc ls --label harness.role=worker` no longer lists it), dispatch a new worker on the same task directory (§2), under the same name if it is free: it reads the brief, the plan and the report and continues from there.
 - It reports `BLOCKED <slug>: <question>`. A question you may decide (see *When you may decide for the user*) you answer yourself: `hc send <slug> "ANSWER: <your decision>"`, telling the user in one line. Any other question goes to the user first; then send their words: `hc send <slug> "ANSWER: <their words>"`.
 - The user wants it paused: `hc interrupt <slug>` (stops the current turn; the process stays).
 - To cancel for good: `hc kill <slug>; hc rm <slug>`.
 
 ## 5. Wrap-up
 
-When the worker reports `DONE <slug>: …`: read `report.md` and spend a few steps checking its key claims (`git status --short`, `git diff --stat`, run the tests it names; start slow commands with `hc run --bg --rm --no-notify --name <what it runs>` and wait with `hc wait`). Then tell the user what changed, what you verified, what you did not, and which decisions you made for the user. Never infer success from an expected outcome.
+When the worker reports `DONE <slug>: …`: read `report.md` and spend a few steps checking its key claims (`git status --short`, `git diff --stat`, run the tests it names; start slow commands with `hc run --bg --rm --no-notify --name <what it runs>` and wait with `hc wait`). If a check fails, send the finding to the worker as a `CHANGE` while it is still alive. Then tell the user what changed, what you verified, what you did not, and which decisions you made for the user, and **reclaim the worker in the same turn**: `hc kill <slug>; hc rm <slug>`. Never infer success from an expected outcome.
 
-Before acceptance, send follow-ups to the worker (§4): it still has the full context. After the user accepts, `hc kill <slug>; hc rm <slug>`.
+Do not wait for the user to accept before reclaiming: acceptance is rarely said out loud, and a finished worker left alive is a leaked terminal and process. A worker stays alive only where it holds state that is not on disk: waiting at the plan gate, implementing, or blocked. A later follow-up goes to a new worker on the same task directory (§4).
 
 ## 6. Failures
 
