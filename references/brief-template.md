@@ -5,6 +5,7 @@
 - Worker name: <the worker's hc name>
 - Working directory: <C:/…>
 - Task directory: <the directory of this file, C:/… style>
+- Write in: <the language the user writes in with the router, for example Chinese or English>
 
 ## The user's words
 

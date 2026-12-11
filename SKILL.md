@@ -46,7 +46,7 @@ Tell the user in one line each time you decide. When in doubt, ask. A permission
 
 ## 2. Dispatch
 
-1. Create the task directory `<working dir>/.herdr-super-agent/<YYYYMMDD-HHMM>-<slug>/` and copy [references/brief-template.md](references/brief-template.md) to `brief.md` in it, filled in: `Type: small-change` for a small change, `implementation` for work that needs a plan, `research` for an investigation that ends in a report. The working dir is the root of the project this task changes. **Copy the user's words verbatim**, list every decision already made, and write no implementation plan: how to do it is the judgment of the worker that reads the whole code.
+1. Create the task directory `<working dir>/.herdr-super-agent/<YYYYMMDD-HHMM>-<slug>/` and copy [references/brief-template.md](references/brief-template.md) to `brief.md` in it, filled in: `Type: small-change` for a small change, `implementation` for work that needs a plan, `research` for an investigation that ends in a report. Set `Write in` to the language the user writes in with you: the worker writes its plan, its report and its messages in that language. The working dir is the root of the project this task changes. **Copy the user's words verbatim**, list every decision already made, and write no implementation plan: how to do it is the judgment of the worker that reads the whole code.
 2. Start the worker with its first message on the command line:
 
 ```sh
