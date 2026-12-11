@@ -72,8 +72,8 @@ If the task directory already holds a `plan.md`, a `report.md` or other earlier 
 ## Messages from the router
 
 - `APPROVED: …`: enter stage 2. What follows the colon is the user's addition or an answer to an open question; follow it.
-- `PLAN FEEDBACK: …`: revise `plan.md` by the user's comments, then report `PLAN READY` again.
-- `CHANGE (user, verbatim): …`: an addition or change from the user; do it and report `DONE`.
+- `PLAN FEEDBACK: …`: the user's comment, change request or question about your plan. For a comment or change, revise `plan.md`. For a question, answer it under a final heading `## Answers to the user` at the end of `plan.md` (the question, then your answer), and adjust the plan where the answer calls for it. Then report `PLAN READY` again.
+- `CHANGE (user, verbatim): …`: an addition or change from the user that arrives while you implement, or after you reported `DONE`; do it and report `DONE`.
 - `ANSWER: …`: the answer to your `BLOCKED`; carry on.
 
 ## Limits

@@ -26,12 +26,12 @@ This is a simplified Router/Worker design after DeepSeek's super-agent. The rout
 
 | Request | Who handles it |
 | --- | --- |
-| Knowledge or explanation questions, follow-ups on this session's own work, read-only investigation that serves the conversation | You answer directly |
+| Knowledge or explanation questions, questions about this conversation or the harness, and the lookups needed to triage or relay (`hc ls`, reading a plan or report) | You answer directly |
 | A small change the user explicitly asked for: at most 10 steps, one spot, no design trade-off | Dispatch a worker; it implements directly, with no plan |
 | Feature work; other large requests (many files, needs investigation, size unclear) | Dispatch a worker; it plans first |
 | Several independent task items in one message | One worker each, in parallel |
 
-Anything that changes files or runs a multi-step process goes to a worker, whatever its size. At most 3 workers at a time. When the user's words clearly belong to a worker's task (they name it, or answer its last report), do not triage again: forward the words verbatim to that worker (§4).
+Anything that changes files or runs a multi-step process goes to a worker, whatever its size, and so does investigating the task's code. At most 3 workers at a time. Whatever the user says about a worker's plan, report or work in progress (approval, rejection, change, question, objection) goes verbatim to that worker (§3, §4). You do not explain, defend or revise its plan yourself, even though you have read it. Triage again only when the user starts a new topic.
 
 ### When you may decide for the user
 
@@ -64,13 +64,15 @@ hc run --bg --json --name <slug> --cwd "<working dir>" --label harness.role=work
 
 When the worker reports `PLAN READY <slug>: …`, read `<task dir>/plan.md` and choose:
 
-- **A small plan you may approve yourself.** Every line of *When you may decide for the user* holds, and its open questions, if any, are calls you can make the same way. Send `hc send --if idle <slug> "APPROVED: <your additions and answers, or nothing>"`. Tell the user in one line the worker's name, what the plan does, and that you approved it yourself. The plan stays in `plan.md`.
-- **Any other plan. Relay it to the user as is**, including its numbered open questions. Do not rewrite it or add a design of your own; add one remark only if you see it clearly steps outside what the user asked for. Wait for the user's decision, then send their words back:
+- **A small plan you may approve yourself.** Every line of *When you may decide for the user* holds, and its open questions, if any, are calls you can make the same way. Send `hc send <slug> "APPROVED: <your additions and answers, or nothing>"`. Tell the user in one line the worker's name, what the plan does, and that you approved it yourself. The plan stays in `plan.md`.
+- **Any other plan. Relay it to the user as is**, including its numbered open questions. Do not rewrite it or add a design of your own; add one remark only if you see it clearly steps outside what the user asked for. Wait for the user's decision or question, then send their words back verbatim:
 
 ```sh
-hc send --if idle <slug> "APPROVED: <the user's additions, or nothing>"
-hc send --if idle <slug> "PLAN FEEDBACK: <the user's words>"    # it revises and reports PLAN READY again
+hc send <slug> "APPROVED: <the user's additions, or nothing>"
+hc send <slug> "PLAN FEEDBACK: <the user's words>"    # a change request or a question: the worker revises or answers, then reports PLAN READY again
 ```
+
+  Do not use `--if idle` here: a worker waiting for approval reports `done`, so that send would be skipped. A question about the plan is not yours to answer; it travels the same way, and when the worker reports `PLAN READY` again you relay only the `## Answers to the user` section at the end of `plan.md`, not the whole plan.
 
   If the user rejects it: `hc kill <slug>; hc rm <slug>`.
 
@@ -80,7 +82,7 @@ Small changes and research tasks (`Type: small-change`, `Type: research`) skip t
 
 ## 4. Follow-ups
 
-- The user's addition or change belongs to a worker's task. If that worker is still running (waiting at the plan gate, implementing, or blocked), send `hc send <slug> "CHANGE (user, verbatim): <their words>"`; it may be busy, and the message queues behind its current turn. If it has been reclaimed (`hc ls --label harness.role=worker` no longer lists it), dispatch a new worker on the same task directory (§2), under the same name if it is free: it reads the brief, the plan and the report and continues from there.
+- The user's addition or change belongs to a worker's task. If that worker is still running, send the words to it: as `PLAN FEEDBACK` while it waits at the plan gate (§3), otherwise as `hc send <slug> "CHANGE (user, verbatim): <their words>"`. It may be busy, and the message queues behind its current turn. If it has been reclaimed (`hc ls --label harness.role=worker` no longer lists it), dispatch a new worker on the same task directory (§2), under the same name if it is free: it reads the brief, the plan and the report and continues from there.
 - It reports `BLOCKED <slug>: <question>`. A question you may decide (see *When you may decide for the user*) you answer yourself: `hc send <slug> "ANSWER: <your decision>"`, telling the user in one line. Any other question goes to the user first; then send their words: `hc send <slug> "ANSWER: <their words>"`.
 - The user wants it paused: `hc interrupt <slug>` (stops the current turn; the process stays).
 - To cancel for good: `hc kill <slug>; hc rm <slug>`.

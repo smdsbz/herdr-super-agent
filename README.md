@@ -8,7 +8,7 @@ The main agent acts as the **router**. It talks to the user, triages, dispatches
 
 1. **Triage.** Knowledge questions and read-only investigation are answered by the router. Anything that changes files or runs a multi-step process is dispatched.
 2. **Dispatch.** The router writes a task brief, then starts a worker with `hc run --bg`, passing the brief and the worker protocol as the first message. Workers write their plans, reports and messages in the language you use with the main agent.
-3. **Plan gate.** For an `implementation` task the worker investigates read-only, writes `plan.md` and reports `PLAN READY`. The router relays the plan to the user, or approves it itself when it is small and low-risk. `small-change` and `research` tasks skip the gate.
+3. **Plan gate.** For an `implementation` task the worker investigates read-only, writes `plan.md` and reports `PLAN READY`. The router relays the plan to the user, or approves it itself when it is small and low-risk. The user's decision or question goes back to the worker verbatim. `small-change` and `research` tasks skip the gate.
 4. **Implement and report.** The worker implements, verifies, writes `report.md` and reports `DONE`. The router checks the key claims, reports to the user, and reclaims the worker's terminal. A later follow-up starts a new worker on the same task directory, which continues from the files already there.
 
 Reports are one-line `hc send` messages: `PLAN READY`, `PLAN CHANGE`, `BLOCKED`, `FAILED`, `DONE`. Plans and reports live in `<working dir>/.herdr-super-agent/<timestamp>-<slug>/`.
