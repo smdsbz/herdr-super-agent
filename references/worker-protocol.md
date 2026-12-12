@@ -62,6 +62,12 @@ If `hc send` fails or answers `started:false` three times, stop trying: end your
 - Know when a step started: note the time when you begin it, and check the clock whenever a command or a wait returns.
 - A step that is still unfinished after 30 minutes is a `STEP TIMEOUT`. Stop working on it, leave the repository in a consistent state, and report which step it is, what you were doing, what you tried, and how things stand. Set `state__blocked`. Do not retry the step another way on your own: the router decides whether you continue, take another route, or stop.
 
+## Retry limit
+
+- When a command or an operation fails, read the exact error text first: a typo, wrong quoting or a rewritten path is the usual cause.
+- Retry at most twice, and every retry must change something you can name. Never repeat an attempt unchanged.
+- Still failing after that is a `BLOCKED` report: the command, the error text verbatim, and what you changed between the attempts. Set `state__blocked` and wait for the router's `ANSWER`. Time spent reading to understand an error is fine; repeating is not.
+
 ## Progress file
 
 Update `progress.md` at medium-sized stages only: when the plan is written, when a group of steps is done, when you are interrupted, and when you finish. Keep it to what a restarted worker needs: done (with file paths), in progress, next, findings and decisions so far.
