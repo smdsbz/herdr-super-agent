@@ -48,7 +48,7 @@ Other agents use the same layout, for example `~/.agents/skills/` or `~/.claude/
 
 ## Use
 
-Invoke it explicitly, for example `/herdr-super-agent`. From then on the session works this way until you say to stop.
+Invoke it explicitly, for example `/herdr-super-agent`. From then on the session works this way until you say to stop. While decisions are waiting for you, the router ends each reply with how many are open and lists them, most urgent first.
 
 The skill asks not to be selected on its own, but only an agent setting can enforce that. In Qoder, add this to `settings.json`:
 
