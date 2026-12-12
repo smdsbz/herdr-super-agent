@@ -1,7 +1,6 @@
 # Task brief
 
 - Type: small-change | implementation | research
-- Router address: <the router's $HC_TERMINAL_ID>
 - Worker name: <the worker's hc name>
 - Working directory: <C:/…>
 - Task directory: <the directory of this file, C:/… style>
