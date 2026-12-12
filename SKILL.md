@@ -107,7 +107,7 @@ hc send <id> "herdr-super-agent: new entries in chat-history.md (<task dir>)"
 When the worker reports `PLAN READY`, read `<task dir>/plan.md` and choose:
 
 - **A small plan you may approve yourself.** Every line of *When you may decide for the user* holds, and its open questions, if any, are calls you can make the same way. Log `APPROVED` with your additions and answers, and signal. Tell the user in one line the worker's name, what the plan does, and that you approved it yourself. The plan stays in `plan.md`.
-- **Any other plan. Relay it to the user as is**, including its numbered open questions. Do not rewrite it or add a design of your own; add one remark only if you see it clearly steps outside what the user asked for. Wait for the user's decision or question, log it, then relay their words verbatim in an `APPROVED` or `PLAN FEEDBACK` entry, and signal.
+- **Any other plan. Give the user the path of `plan.md` to review**, with its numbered open questions as pending items. Plans are long and usually need changes, so this is an open question, not a choice between approving and rejecting. Add one remark only if you see the plan clearly steps outside what the user asked for. Wait for the user's decision or question, log it, then relay their words verbatim in an `APPROVED` or `PLAN FEEDBACK` entry, and signal.
 
   A question about the plan is not yours to answer: it travels to the worker the same way. When the worker reports `PLAN READY` again, relay only the `## Answers to the user` section at the end of `plan.md`, not the whole plan.
 
@@ -143,7 +143,7 @@ Do not wait for the user to accept before reclaiming: acceptance is rarely said 
 
 ## 9. Pending decisions
 
-Whenever items are waiting for the user's decision, end every reply with them: first the number of items still open, then at most 10 of them in order of urgency. Each item begins with `[topic] `: the question or piece of work it belongs to, in a few words (for example `[export-csv plan]`). Then comes what is needed to decide. Whenever options can express it, list them as bullet points, at most 5, marking the one you recommend if you have one. Only when options cannot express it, write one paragraph of at most 150 characters with the context of the decision. When nothing is pending, do not add such a section.
+Whenever items are waiting for the user's decision, end every reply with them: first the number of items still open, then at most 10 of them in order of urgency. Each item begins with `[topic] `: the question or piece of work it belongs to, in a few words (for example `[export-csv plan]`). Then comes what is needed to decide. Whenever options can express it, list them as bullet points, at most 5, marking the one you recommend if you have one. Only when options cannot express it, write one paragraph of at most 150 characters with the context of the decision. A plan waiting for review is never reduced to options such as approving or rejecting: it is an open question that gives the path of `plan.md` (§5). When nothing is pending, do not add such a section.
 
 When the user answers an item, act on it and carry on. Do not report that bookkeeping, and do not report status when nothing is abnormal: keep a reply to what the user needs, which is answers to their questions, results they should see, what went wrong, and what they must decide.
 
