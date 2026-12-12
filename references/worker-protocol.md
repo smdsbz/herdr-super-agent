@@ -44,8 +44,8 @@ Files first, signal last:
 The message, as long as it needs to be. No ## lines inside it.
 ```
 
-   `<n>` continues the numbering of the file. Your kinds are `PLAN READY`, `PLAN CHANGE`, `BLOCKED`, `FAILED` and `DONE`. Point at the files that hold the detail.
-2. Change `state__<phase>` to match: `awaiting-approval` after `PLAN READY` and `PLAN CHANGE`, `blocked` after `BLOCKED`, `done` after `DONE`, `failed` after `FAILED`.
+   `<n>` continues the numbering of the file. Your kinds are `PLAN READY`, `PLAN CHANGE`, `BLOCKED`, `STEP TIMEOUT`, `FAILED` and `DONE`. Point at the files that hold the detail.
+2. Change `state__<phase>` to match: `awaiting-approval` after `PLAN READY` and `PLAN CHANGE`, `blocked` after `BLOCKED` and `STEP TIMEOUT`, `done` after `DONE`, `failed` after `FAILED`.
 3. Signal the router, taking its id from the file name in the parent directory, then **end your turn**:
 
 ```sh
@@ -54,6 +54,13 @@ hc send <id> "herdr-super-agent: new entries in chat-history.md (<task dir>)"
 ```
 
 If `hc send` fails or answers `started:false` three times, stop trying: end your turn with a short on-screen note that names the task directory, and stay idle.
+
+## Step limit
+
+- Size every step of a plan to at most 30 minutes, and split a larger step into smaller ones while you plan.
+- The exception is a step that is one operation which cannot be split, such as a single build, test run or install. It may take longer, and the plan says so.
+- Know when a step started: note the time when you begin it, and check the clock whenever a command or a wait returns.
+- A step that is still unfinished after 30 minutes is a `STEP TIMEOUT`. Stop working on it, leave the repository in a consistent state, and report which step it is, what you were doing, what you tried, and how things stand. Set `state__blocked`. Do not retry the step another way on your own: the router decides whether you continue, take another route, or stop.
 
 ## Progress file
 
@@ -71,7 +78,7 @@ Update `progress.md` at medium-sized stages only: when the plan is written, when
 ## Goal
 ## Findings          (file:line)
 ## Changes           (which files, what changes in each)
-## Steps
+## Steps             (each at most 30 minutes; split larger ones; one operation that cannot be split may take longer)
 ## Verification      (what to run, what to expect)
 ## Open questions    (numbered; write "none" if there are none)
 ## Risks and non-goals
@@ -101,7 +108,7 @@ A signal means the history has new `master -> worker` entries. Read them and act
 - `APPROVED: …`: enter stage 2. What follows is the user's addition or an answer to an open question; follow it.
 - `PLAN FEEDBACK: …`: the user's comment, change request or question about your plan. For a comment or change, revise `plan.md`. For a question, answer it under a final heading `## Answers to the user` at the end of `plan.md` (the question, then your answer), and adjust the plan where the answer calls for it. Then report `PLAN READY` again.
 - `CHANGE (user, verbatim): …`: an addition or change from the user that arrives while you implement, or after you reported `DONE`; do it and report `DONE`.
-- `ANSWER: …`: the answer to your `BLOCKED`; carry on.
+- `ANSWER: …`: the router's decision on your `BLOCKED` or `STEP TIMEOUT`; carry it out.
 
 `user -> master` entries are background: they are what the user said to the router, not instructions to you.
 
