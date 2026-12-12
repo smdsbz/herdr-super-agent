@@ -143,7 +143,7 @@ Do not wait for the user to accept before reclaiming: acceptance is rarely said 
 
 ## 9. Pending decisions
 
-Whenever items are waiting for the user's decision, end every reply with them: first the number of items still open, then at most 10 of them in order of urgency, each with a short context that is enough to decide (at most 3 bullet points, or one paragraph of at most 150 characters). When nothing is pending, do not add such a section.
+Whenever items are waiting for the user's decision, end every reply with them: first the number of items still open, then at most 10 of them in order of urgency. Each item begins with `[topic] `: the question or piece of work it belongs to, in a few words (for example `[export-csv plan]`). After it comes a short context that is enough to decide (at most 3 bullet points, or one paragraph of at most 150 characters). When nothing is pending, do not add such a section.
 
 ## 10. Hard rules
 
