@@ -58,15 +58,26 @@ If `hc send` fails or answers `started:false` three times, stop trying: end your
 ## Step limit
 
 - Size every step of a plan to at most 30 minutes, and split a larger step into smaller ones while you plan.
-- The exception is a step that is one operation which cannot be split, such as a single build, test run or install. It may take longer, and the plan says so.
-- Know when a step started: note the time when you begin it, and check the clock whenever a command or a wait returns.
+- An operation that cannot be split, such as a single build, test run or install, runs at most 5 minutes in the foreground. If it must run longer, start it in the background under a name that says what it is, and poll it about every 5 minutes, one call per poll, instead of waiting in front of it:
+
+  ```sh
+  hc run --bg --no-notify --name <step> <the operation>
+  hc wait <step> --timeout 270        # one poll; raise the time limit of your own tool call to cover it
+  hc read --lines 100 <step>          # once it has exited: its output
+  hc rm <step>
+  ```
+
+  Such a background operation is the one kind of step that may run past 30 minutes; the plan says how long it is expected to take.
+- Know when a step started: note the time when you begin it, and check the clock at every poll and whenever a command returns.
 - A step that is still unfinished after 30 minutes is a `STEP TIMEOUT`. Stop working on it, leave the repository in a consistent state, and report which step it is, what you were doing, what you tried, and how things stand. Set `state__blocked`. Do not retry the step another way on your own: the router decides whether you continue, take another route, or stop.
 
 ## Retry limit
 
-- When a command or an operation fails, read the exact error text first: a typo, wrong quoting or a rewritten path is the usual cause.
-- Retry at most twice, and every retry must change something you can name. Never repeat an attempt unchanged.
-- Still failing after that is a `BLOCKED` report: the command, the error text verbatim, and what you changed between the attempts. Set `state__blocked` and wait for the router's `ANSWER`. Time spent reading to understand an error is fine; repeating is not.
+This applies to everything you do: a command, a way of investigating, a verification, any step at any level.
+
+- When something fails, read the exact error or result first. For a failing command the usual causes are a typo, wrong quoting or a rewritten path.
+- Three failed attempts is the limit. Each attempt must change something you can name, and an attempt repeated unchanged counts as failed.
+- After the third failure, stop and report `BLOCKED`: what you were trying, the command or the approach, the error text or the result verbatim, and what changed between the attempts. Set `state__blocked` and wait for the router's `ANSWER`. Time spent reading to understand a problem is fine; repeating is not.
 
 ## Progress file
 
