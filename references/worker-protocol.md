@@ -67,7 +67,7 @@ If `hc send` fails or answers `started:false` three times, stop trying: end your
   hc rm <step>
   ```
 
-  Such a background operation is the one kind of step that may run past 30 minutes; the plan says how long it is expected to take.
+  Such a background operation is the one kind of step that may run past 30 minutes; the plan says how long it is expected to take. At every poll, compare its output with the previous poll: two polls in a row with no progress at all mean stop and report at once, as a `STEP TIMEOUT` that says how long it has run and what it printed.
 - Know when a step started: note the time when you begin it, and check the clock at every poll and whenever a command returns.
 - A step that is still unfinished after 30 minutes is a `STEP TIMEOUT`. Stop working on it, leave the repository in a consistent state, and report which step it is, what you were doing, what you tried, and how things stand. Set `state__blocked`. Do not retry the step another way on your own: the router decides whether you continue, take another route, or stop.
 
