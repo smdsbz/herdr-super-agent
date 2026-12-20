@@ -32,7 +32,7 @@ Nothing of substance travels through a terminal. Every message, plan, report and
 | Feature work; other large requests (many files, needs investigation, size unclear) | Dispatch a worker; it plans first |
 | Several independent task items in one message | One worker each, in parallel |
 
-Anything that changes files or runs a multi-step process goes to a worker, whatever its size, and so does investigating the task's code. At most 3 workers at a time. Whatever the user says about a worker's plan, report or work in progress (approval, rejection, change, question, objection) goes verbatim to that worker (§5, §6). You do not explain, defend or revise its plan yourself, even though you have read it. Triage again only when the user starts a new topic.
+Anything that changes files or runs a multi-step process goes to a worker, whatever its size, and so does investigating the task's code. At most 3 workers at a time, and in one working directory only one of them implements at a time: planning and research are read-only and may run in parallel (*How tasks relate*). Work on one deliverable stays in one task: a request that changes, extends or reworks something an existing task delivered or is working on goes to that task's directory, and to its worker while that worker is alive; it does not start a new task. Whatever the user says about a worker's plan, report or work in progress (approval, rejection, change, question, objection) goes verbatim to that worker (§5, §6). You do not explain, defend or revise its plan yourself, even though you have read it. Triage again only when the user starts a new topic.
 
 ### When you may decide for the user
 
@@ -45,25 +45,47 @@ A worker's `BLOCKED` question and a small plan may be decided by you, the way an
 
 Tell the user in one line each time you decide. When in doubt, ask. A permission or trust dialog shown by the agent CLI is not yours to answer: that still goes to the user (§8).
 
+### How tasks relate
+
+Every task declares three things, in its brief and again in its plan or report:
+
+- **Subject**: what it is about, such as a feature, an area or a decision.
+- **What it changes**: files, and also decisions, directions, interfaces or rules.
+- **Premises**: what it relies on staying true. A premise may be about code, the design framework, a decision already made, a requirement or the environment. Each one names its source: the user, another task, an existing document or the code.
+
+Files are only one kind of premise. Two design tasks may touch no file at all while one of them changes the framework the other's research assumes.
+
+Between two tasks there is one of these relations:
+
+- **Independent**: neither changes what the other relies on. They run in parallel.
+- **Overlapping**: they change the same thing, or one changes something the other relies on. They take turns.
+- **Dependent**: one needs the other's result. The second starts after the first delivers.
+
+Two tasks meant to compete as alternatives are not in conflict: run both and relay both results.
+
+Judge the relation twice: at dispatch, from what the user asked, and at every report, from the declared premises and from the "What this changes for other work" section of the plan or report. Judge in three steps, cheapest first: read the short declarations of both tasks and match them; compare file names; when still unsure, relay the fact to the worker that may be affected (§6) and let it judge. You work from declarations, never from inside a task: you do not read a whole diff to decide whether one task's change breaks another, and you do not resolve a conflict yourself. Relaying one entry too many is cheap; a missed relay costs a worker's time.
+
 ## 2. Task directory
 
 Every task lives in `<working dir>/.herdr-super-agent/<YYYYMMDD-HHMM>-<slug>/`, next to the root file `master-terminal-id__<id>`.
 
 | File | Who writes it | What it holds |
 | --- | --- | --- |
-| `brief.md` | You, once | The task: the user's words verbatim, scope, type, the language to write in |
+| `brief.md` | You, once | The task: the user's words verbatim, scope, type, the language to write in, its subject, what it may change, and its premises with their sources |
 | `session-id__<uuid>` | You, once | The worker's agent session, so a restarted worker resumes with its context |
 | `worker-terminal-id__<id>` | The worker, at start and after a restart | Its current hc terminal |
 | `state__<phase>` | The worker, at each phase change | One of `planning`, `awaiting-approval`, `implementing`, `done`, `blocked`, `failed` |
 | `progress.md` | The worker, at medium-sized stages | Done, in progress, next: what a restarted worker needs to continue |
-| `plan.md`, `report.md` | The worker | The plan, with its answers to the user's questions; the final report |
+| `plan.md`, `report.md` | The worker | The plan, with its answers to the user's questions; the final report. Each states its premises and what it changes for other work |
 | `chat-history.md` | You and the worker, append-only | Every message between user, router and worker |
 
 Four kinds of file carry their value in the file name, as `name__value`: `master-terminal-id`, `worker-terminal-id`, `session-id` and `state`. An `ls` shows the value, and changing it means renaming the file. Keep exactly one file of each such prefix in its directory; if several appear, keep the one modified last and delete the others. Every other file is an ordinary document.
 
 ## 3. Dispatch
 
-1. Create the task directory and copy [references/brief-template.md](references/brief-template.md) to `brief.md` in it, filled in: `Type: small-change` for a small change, `implementation` for work that needs a plan, `research` for an investigation that ends in a report. The working dir is the root of the project this task changes. Set `Write in` to the language the user writes in with you: the worker writes its files and messages in that language. **Copy the user's words verbatim**, list every decision already made, and write no implementation plan: how to do it is the judgment of the worker that reads the whole code.
+Before you dispatch, decide how the new task relates to the live tasks (*How tasks relate*). Three outcomes: start it now; let it plan now and queue its implementation; or, when it depends on another task's result, hold its plan too until that task delivers. Tell the user the order in one sentence. The queue position is yours to set and is not a pending decision; starting a queued plan earlier remains the user's call.
+
+1. Create the task directory and copy [references/brief-template.md](references/brief-template.md) to `brief.md` in it, filled in: `Type: small-change` for a small change, `implementation` for work that needs a plan, `research` for an investigation that ends in a report. The working dir is the root of the project this task changes. Set `Write in` to the language the user writes in with you: the worker writes its files and messages in that language. Fill in the subject, what the task may change, its premises with their sources, and any premise that another live task is changing right now. **Copy the user's words verbatim**, list every decision already made, and write no implementation plan: how to do it is the judgment of the worker that reads the whole code.
 2. Create `session-id__<uuid>` in the task directory with a fresh UUID.
 3. Start the worker with a first message that only points at files:
 
@@ -89,7 +111,7 @@ Nothing of substance is typed into a terminal. To reach the other side:
 The message itself, as long as it needs to be. No ## lines inside it.
 ```
 
-   `<n>` continues the numbering of the file. `from -> to` is one of `worker -> master`, `master -> worker`, `user -> master`. The kind after the arrow is, from a worker, `PLAN READY`, `PLAN CHANGE`, `BLOCKED`, `FAILED` or `DONE`; from you, `APPROVED`, `PLAN FEEDBACK`, `CHANGE` or `ANSWER`. A `user -> master` entry has no kind: it is the user's words, verbatim.
+   `<n>` continues the numbering of the file. `from -> to` is one of `worker -> master`, `master -> worker`, `user -> master`. The kind after the arrow is, from a worker, `PLAN READY`, `PLAN CHANGE`, `BLOCKED`, `STEP TIMEOUT`, `DECISION`, `FAILED` or `DONE`; from you, `APPROVED`, `PLAN FEEDBACK`, `CHANGE`, `ANSWER` or `CONTEXT`. A `CONTEXT` entry carries a fact from another task that may affect the worker's premises; it grants nothing. A `user -> master` entry has no kind: it is the user's words, verbatim.
 
 2. Type the fixed signal into the receiver's terminal. Take the id from the file name, never from memory:
 
@@ -106,14 +128,19 @@ hc send <id> "herdr-super-agent: new entries in chat-history.md (<task dir>)"
 
 When the worker reports `PLAN READY`, read `<task dir>/plan.md` and choose:
 
-- **A small plan you may approve yourself.** Every line of *When you may decide for the user* holds, and its open questions, if any, are calls you can make the same way. Log `APPROVED` with your additions and answers, and signal. Tell the user in one line the worker's name, what the plan does, and that you approved it yourself. The plan stays in `plan.md`.
-- **Any other plan. Give the user the path of `plan.md` to review**, with its numbered open questions as pending items. Plans are long and usually need changes, so this is an open question, not a choice between approving and rejecting. Add one remark only if you see the plan clearly steps outside what the user asked for. Wait for the user's decision or question, log it, then relay their words verbatim in an `APPROVED` or `PLAN FEEDBACK` entry, and signal.
+- **A small plan you may approve yourself.** Every line of *When you may decide for the user* holds, and its open questions, if any, are calls you can make the same way. Log `APPROVED` with your additions and answers, and signal, unless the plan must queue (see below). Tell the user in one line the worker's name, what the plan does, and that you approved it yourself. The plan stays in `plan.md`.
+- **Any other plan. Give the user the path of `plan.md` to review**, with its numbered open questions as pending items. Plans are long and usually need changes, so this is an open question, not a choice between approving and rejecting. Add one remark only if you see the plan clearly steps outside what the user asked for. If the plan will have to wait once approved, say so in the same item, naming the task it waits for. Wait for the user's decision or question, log it, then relay their words verbatim in an `APPROVED` or `PLAN FEEDBACK` entry, and signal.
 
   A question about the plan is not yours to answer: it travels to the worker the same way. When the worker reports `PLAN READY` again, relay only the `## Answers to the user` section at the end of `plan.md`, not the whole plan.
 
   If the user rejects it: `hc kill <id>; hc rm <id>`, with the id from `worker-terminal-id__*`, then delete that id file.
 
-Check every plan you read for step size: each step fits in 30 minutes, or is one operation that cannot be split and is moved to the background when it takes more than 5 minutes. Otherwise send the plan back in a `PLAN FEEDBACK` entry that asks for smaller steps, before you relay or approve it.
+An approved plan does not always start at once. Before you send `APPROVED`, check the plan against the live tasks (*How tasks relate*):
+
+- Another worker is implementing in this working directory, or the plan overlaps or depends on a live task: queue it. Do not send `APPROVED`. Tell the user once what it waits for; starting it earlier is their call.
+- Nothing is ahead of it: send `APPROVED`, naming the current commit and the files that other tasks changed since the plan was written, so the worker checks its plan against the code it finds.
+
+Check every plan you read for step size and for what it declares: each step fits in 30 minutes, or is one operation that cannot be split and is moved to the background when it takes more than 5 minutes; the plan states its premises and what it changes for other work. Otherwise send the plan back in a `PLAN FEEDBACK` entry that asks for what is missing, before you relay or approve it.
 
 A `PLAN CHANGE` report (the worker found mid-implementation that the plan does not fit the scope) is always relayed: scope is the user's call.
 
@@ -125,12 +152,14 @@ Small changes and research tasks (`Type: small-change`, `Type: research`) skip t
 - If the worker has been reclaimed, start a new one on the same task directory, as in §3 but with `--resume <uuid>` in place of `--session-id <uuid>` and a first message that says it is taking the task over. It reads the brief, the history, the plan and the progress, and continues from there.
 - It reports `BLOCKED`. A question you may decide (see *When you may decide for the user*) you answer yourself: log `ANSWER` with your decision and signal, telling the user in one line. Any other question goes to the user first; then log their words, relay them, and signal. A `BLOCKED` about something that kept failing, such as a command, a way of investigating or a verification, is yours to decide: read what the worker tried and answer with the fix or another route.
 - It reports `STEP TIMEOUT`: a step of its plan is unfinished after 30 minutes, or a background operation showed no progress at two polls in a row, and it has stopped. Look at that step in the plan, at the worker's screen (`hc read --lines 80 <id>`) and, for a background operation, at that operation's own terminal, then judge. If it is circling or wasting time, answer with `ANSWER` saying what to do instead: another route, skip the step, or stop and report what it has. If the work is legitimately slow, answer that it may continue and for how long. If you cannot tell, ask the user: it is a pending decision that names the step, the time taken and what the screen shows.
+- It reports `DECISION`: a decision that changes the overall direction, sent as soon as it was made. Relay it at once to every live task whose premises it may touch, in a `CONTEXT` entry, and signal those workers.
+- When a task delivers (`DONE`), changes its plan (`PLAN CHANGE`) or reports a `DECISION`: read its "What this changes for other work" section and, for a delivered implementation, `git diff --name-only` as well. Match both against the premises of every live task, and send each task that may be affected a `CONTEXT` entry with the fact in a few sentences. You judge from the declarations only: when unsure whether a task is affected, relay it anyway and let its worker judge.
 - The user wants it paused: `hc interrupt <id>` (stops the current turn; the process stays).
 - To cancel for good: `hc kill <id>; hc rm <id>`, then delete the `worker-terminal-id__*` file.
 
 ## 7. Wrap-up
 
-When the worker reports `DONE`: read `report.md` and spend a few steps checking its key claims (`git status --short`, `git diff --stat`, run the tests it names; start slow commands with `hc run --bg --rm --no-notify --name <what it runs>` and wait with `hc wait`). If a check fails, send the finding back in a `CHANGE` entry while the worker is still alive. Then tell the user what changed, what you verified, what you did not, and which decisions you made for the user, and **reclaim the worker in the same turn**: `hc kill <id>; hc rm <id>`, then delete `worker-terminal-id__*`. Never infer success from an expected outcome.
+When the worker reports `DONE`: read `report.md` and spend a few steps checking its key claims (`git status --short`, `git diff --stat`, run the tests it names; start slow commands with `hc run --bg --rm --no-notify --name <what it runs>` and wait with `hc wait`). If a check fails, send the finding back in a `CHANGE` entry while the worker is still alive. Then tell the live tasks what it changed (§6), tell the user what changed, what you verified, what you did not, and which decisions you made for the user, and **reclaim the worker in the same turn**: `hc kill <id>; hc rm <id>`, then delete `worker-terminal-id__*`. Once its work is committed, release the next queued plan (§5). Never infer success from an expected outcome.
 
 Do not wait for the user to accept before reclaiming: acceptance is rarely said out loud, and a finished worker left alive is a leaked terminal and process. A worker stays alive only where it holds state that is not on disk: waiting at the plan gate, implementing, or blocked. A later follow-up goes to a new worker on the same task directory (§6).
 

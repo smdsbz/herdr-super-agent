@@ -5,6 +5,10 @@
 - Working directory: <C:/…>
 - Task directory: <the directory of this file, C:/… style>
 - Write in: <the language the user writes in with the router, for example Chinese or English>
+- Subject: <what the task is about: the feature, area or decision>
+- What it may change: <files, and also decisions, directions, interfaces or rules>
+- Premises: <what it relies on staying true, each with its source: the user, another task, an existing document, or the code>
+- Premises in flux: <which of them another live task is changing right now; write "none" if none>
 
 ## The user's words
 

@@ -2,6 +2,8 @@
 
 A Router–Worker harness skill for coding agents, built on [herdr-core](https://github.com/herdrdev/herdr-core) (`hc`). It is a simplified take on DeepSeek's [super-agent](https://github.com/deepseek-ai/dsh-superagent-prototype).
 
+The way tasks are coordinated is borrowed from Bunny, the assistant of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code): tasks that change the same thing take turns, a task that needs another's result waits for it, and every task brief states what it relies on.
+
 The main agent acts as the **router**. It talks to the user, triages, dispatches and relays results, and does none of the dispatched work itself, so its context stays free for the conversation. Every change, however small, goes to an **hc worker**: a child terminal started with `hc run --bg`, named after its topic and listed under the router's tab.
 
 Nothing of substance travels through a terminal. Messages, plans, reports and progress live in files, and hc is used only to start, signal, stop and show terminals.
@@ -15,13 +17,15 @@ Nothing of substance travels through a terminal. Messages, plans, reports and pr
 
 Workers write their plans, reports and messages in the language you use with the main agent.
 
+Workers run in the project directory itself, so they take turns when they get in each other's way. Every task declares its subject, what it changes and its premises; a premise can be about code, but also about the design framework, a decision or a requirement. In one working directory only one worker implements at a time, while planning and research run in parallel against the committed code. A worker reports a far-reaching decision as soon as it settles it, and the router passes that fact on to the live tasks whose premises it may touch. Each worker then judges whether its own plan or direction still holds.
+
 ## The task directory
 
 Each task lives in `<working dir>/.herdr-super-agent/<timestamp>-<slug>/`:
 
 | File | What it holds |
 | --- | --- |
-| `brief.md` | The task: your words verbatim, scope, type, language |
+| `brief.md` | The task: your words verbatim, scope, type, language, its subject, what it may change and its premises |
 | `session-id__<uuid>` | The worker's agent session, used to resume it after a restart |
 | `worker-terminal-id__<id>` | The worker's current hc terminal |
 | `state__<phase>` | `planning`, `awaiting-approval`, `implementing`, `done`, `blocked` or `failed` |
@@ -59,6 +63,7 @@ The skill asks not to be selected on its own, but only an agent setting can enfo
 ## Not included
 
 - No background supervisor. A worker that stops making progress, or whose signal cannot be delivered, is handled by the router's failure rules, not by an automatic watchdog.
+- No worktrees. Workers share the project directory, so work that would collide is sequenced instead of isolated.
 - No event sources (IM, GitHub) and no persistent ticket store.
 
 ## License
