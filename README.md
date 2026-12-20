@@ -10,6 +10,62 @@ Nothing of substance travels through a terminal. Messages, plans, reports and pr
 
 ## How it works
 
+```text
+              you
+               |   your words, decisions and questions go to the router alone
+               v
+  +-------------------------+                                 +-------------------------+
+  | router                  |                                 | worker                  |
+  | the main agent,         |------- hc run: start it ------->| a child terminal        |
+  | in your hc terminal     |                                 | with its own session    |
+  |                         |<---- hc send: fixed signal -----|                         |
+  |                         |--- hc kill, hc rm: reclaim ---->|                         |
+  +-------------------------+                                 +-------------------------+
+     |              ^                                            ^              |
+     | writes       | reads plans, reports and history           | reads        | writes
+     v              |                                            |              v
+  <working dir>/.herdr-super-agent/<task directory>/   (everything of substance is a file)
+             brief.md, plan.md, report.md, progress.md, chat-history.md
+```
+
+1. You talk to the router alone. A worker is a child terminal listed under the router's tab, named after its topic, with an agent session of its own.
+2. hc is used only to start a worker, to type one fixed signal into a terminal, to stop a worker and to show its screen. The signal carries no content.
+3. Everything else is a file in the task directory. The router writes briefs and decisions and reads plans and reports; the worker writes the plan, the progress, the report and its entries.
+
+```text
+ you                    router                   task directory                    worker
+  |                       |                            |                             |
+  |-- "add csv export" -->|                            |                             |
+  |                       |----- writes brief.md ----->|                             |
+  |                       |......... hc run .......... +............................>|
+  |                       |                            |              reads brief.md |
+  |                       |                            |              writes plan.md |
+  |                       |                            |<--- appends "PLAN READY" ---|
+  |                       |............................+<.. hc send: fixed signal ...|
+  |                       |--- reads the new entry --->|                             |
+  |<-- path of plan.md ---|                            |                             |
+  |                       |                            |                             |
+  |- "approved, go on" -->|                            |                             |
+  |                       |--- appends "APPROVED" ---->|                             |
+  |                       |......... hc send ......... +............................>|
+  |                       |                            |        implements, verifies |
+  |                       |                            |            writes report.md |
+  |                       |                            |<------ appends "DONE" ------|
+  |                       |............................+<.. hc send: fixed signal ...|
+  |                       |---- reads the report ----->|                             |
+  |                       | verifies the deliverable   |                             |
+  |<---- what changed ----|                            |                             |
+  |                       |..... hc kill, hc rm ...... +............................>|
+
+  ----- a file is written or read      ...... hc: a terminal is started, woken or stopped
+```
+
+1. After each step, the side that acted ends its turn. Nobody waits or polls: the fixed signal is the next input that wakes the receiver.
+2. This is an `implementation` task. A `small-change` or `research` task goes from launch straight to `DONE`.
+3. After `DONE` the router looks at the deliverable itself before it reports to you, and reclaims the worker's terminal in the same turn.
+
+### Step by step
+
 1. **Triage.** Knowledge questions and read-only investigation are answered by the router. Anything that changes files or runs a multi-step process is dispatched.
 2. **Dispatch.** The router writes a task brief, then starts a worker with `hc run --bg`, passing the brief and the worker protocol as the first message.
 3. **Plan gate.** For an `implementation` task the worker investigates read-only, writes `plan.md` and reports `PLAN READY`. The router relays the plan to the user, or approves it itself when it is small and low-risk. The user's decision or question goes back to the worker verbatim. `small-change` and `research` tasks skip the gate.
@@ -22,6 +78,19 @@ Workers run in the project directory itself, so they take turns when they get in
 ## The task directory
 
 Work that takes more than one task gets an **item**: a directory `<working dir>/.herdr-super-agent/<item>/` that holds its task directories and a `brief.md` of its own, after Bunny's item brief. The router keeps it up to date with four parts: what is being done now and what the work will be once done, what has been decided, what waits for you, and what comes next. It is the one place to look to see where a piece of work stands, and the router answers from it when you ask.
+
+```text
+.herdr-super-agent/
+|-- master-terminal-id__t3c                   the router's terminal
+|-- release-notes/                            an item: work that takes several tasks
+|   |-- brief.md                              the item brief: where the work stands
+|   `-- 20261220-1110-notes-advantages/       one of its tasks
+|       |-- brief.md
+|       |-- plan.md  report.md  progress.md
+|       |-- chat-history.md
+|       `-- session-id__<uuid>  worker-terminal-id__t5p  state__implementing
+`-- 20261220-0930-export-csv/                 a task that stands alone, with the same files
+```
 
 Each task lives in `<working dir>/.herdr-super-agent/<timestamp>-<slug>/`, directly or inside the directory of the item it belongs to:
 
