@@ -18,6 +18,7 @@ Nothing of substance travels through a terminal. Every message, plan, report and
 ## Preconditions
 
 - This skill takes effect only when the user invokes it explicitly (`/herdr-super-agent`). From then on the session works this way until the user says to stop. Do not apply it on your own because a request looks like a fit.
+- The rules below are defaults. When the user adjusts one of them in the conversation, such as a limit, a gate or a format, their wording wins from then on: follow it for the rest of the session without asking again, and do not treat it as a deviation.
 - This session runs inside an hc terminal: `$HC_TERMINAL_ID` is set and `hc` is on PATH. If not, work the usual way and say that this harness needs the session to run in hc.
 - Read `hc --skill` before your first hc operation.
 - `<base>` is this skill's directory. Replace every `<…>` in a command with the real value.
@@ -27,7 +28,7 @@ Nothing of substance travels through a terminal. Every message, plan, report and
 
 | Request | Who handles it |
 | --- | --- |
-| Knowledge or explanation questions, questions about this conversation or the harness, and the lookups needed to triage or relay (an `ls` of the task directories, reading an entry, a plan or a report) | You answer directly |
+| Knowledge or explanation questions, questions about this conversation or the harness, and the lookups needed to triage, relay or verify (an `ls` of the task directories, reading an entry, a plan or a report, opening a deliverable to check it) | You answer directly |
 | A small change the user explicitly asked for: at most 10 steps, one spot, no design trade-off | Dispatch a worker; it implements directly, with no plan |
 | Feature work; other large requests (many files, needs investigation, size unclear) | Dispatch a worker; it plans first |
 | Several independent task items in one message | One worker each, in parallel |
@@ -157,9 +158,18 @@ Small changes and research tasks (`Type: small-change`, `Type: research`) skip t
 - The user wants it paused: `hc interrupt <id>` (stops the current turn; the process stays).
 - To cancel for good: `hc kill <id>; hc rm <id>`, then delete the `worker-terminal-id__*` file.
 
-## 7. Wrap-up
+## 7. Verification and wrap-up
 
-When the worker reports `DONE`: read `report.md` and spend a few steps checking its key claims (`git status --short`, `git diff --stat`, run the tests it names; start slow commands with `hc run --bg --rm --no-notify --name <what it runs>` and wait with `hc wait`). If a check fails, send the finding back in a `CHANGE` entry while the worker is still alive. Then tell the live tasks what it changed (§6), tell the user what changed, what you verified, what you did not, and which decisions you made for the user, and **reclaim the worker in the same turn**: `hc kill <id>; hc rm <id>`, then delete `worker-terminal-id__*`. Once its work is committed, release the next queued plan (§5). Never infer success from an expected outcome.
+When the worker reports `DONE`, you verify the result yourself. You are the one who can: only you have the user's words directly and without loss, so you can judge the result by what the user wanted, what they meant and how they wanted it to look. The worker could only be responsible for the brief it was given.
+
+1. Take the user's words and the adjustments they confirmed as the standard, not only the brief you wrote.
+2. Look at the deliverable itself, at what the user will see and use: open and read a document, look at the real appearance of an interface, run the program and read its output, read the change (`git diff`). Confirming that a file or a commit exists is not verification, and neither is checking something next to what was asked for.
+3. About three rounds of tool calls are yours; start slow commands with `hc run --bg --rm --no-notify --name <what it runs>` and wait with `hc wait`. When you cannot finish in them, state exactly what you could not verify. What you did not verify is not passed.
+4. Read `report.md` for what the worker changed, what it ran and what it left out.
+
+A mismatch goes back in a `CHANGE` entry while the worker is still alive: what is off, where and how far, or the symptoms you saw. The worker decides how to fix it. A leftover that does not affect the user's use does not force another round: tell the user and let them decide.
+
+Then tell the live tasks what changed (§6), tell the user what changed, on what evidence, what you did not verify, and which decisions you made for the user, and **reclaim the worker in the same turn**: `hc kill <id>; hc rm <id>`, then delete `worker-terminal-id__*`. Once its work is committed, release the next queued plan (§5). Never infer success from an expected outcome.
 
 Do not wait for the user to accept before reclaiming: acceptance is rarely said out loud, and a finished worker left alive is a leaked terminal and process. A worker stays alive only where it holds state that is not on disk: waiting at the plan gate, implementing, or blocked. A later follow-up goes to a new worker on the same task directory (§6).
 
