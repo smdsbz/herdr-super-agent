@@ -2,7 +2,7 @@
 
 A Router–Worker harness skill for coding agents, built on [herdr-core](https://github.com/herdrdev/herdr-core) (`hc`). It is a simplified take on DeepSeek's [super-agent](https://github.com/deepseek-ai/dsh-superagent-prototype).
 
-The way tasks are coordinated is borrowed from Bunny, the assistant of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code): tasks that change the same thing take turns, a task that needs another's result waits for it, and every task brief states what it relies on.
+The way tasks are coordinated is borrowed from Bunny, the assistant of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code): tasks that change the same thing take turns, a task that needs another's result waits for it, and every task brief states what it relies on. So is the item brief: a piece of work that takes several tasks keeps one short file that says where it stands.
 
 The main agent acts as the **router**. It talks to the user, triages, dispatches and relays results, and does none of the dispatched work itself, so its context stays free for the conversation. Every change, however small, goes to an **hc worker**: a child terminal started with `hc run --bg`, named after its topic and listed under the router's tab.
 
@@ -21,7 +21,9 @@ Workers run in the project directory itself, so they take turns when they get in
 
 ## The task directory
 
-Each task lives in `<working dir>/.herdr-super-agent/<timestamp>-<slug>/`:
+Work that takes more than one task gets an **item**: a directory `<working dir>/.herdr-super-agent/<item>/` that holds its task directories and a `brief.md` of its own, after Bunny's item brief. The router keeps it up to date with four parts: what is being done now and what the work will be once done, what has been decided, what waits for you, and what comes next. It is the one place to look to see where a piece of work stands, and the router answers from it when you ask.
+
+Each task lives in `<working dir>/.herdr-super-agent/<timestamp>-<slug>/`, directly or inside the directory of the item it belongs to:
 
 | File | What it holds |
 | --- | --- |
@@ -33,7 +35,7 @@ Each task lives in `<working dir>/.herdr-super-agent/<timestamp>-<slug>/`:
 | `plan.md`, `report.md` | The plan and the final report |
 | `chat-history.md` | Every message between user, router and worker |
 
-The router's own terminal id sits in `master-terminal-id__<id>` one level up. To reach the other side, a party appends to `chat-history.md` and then types one fixed signal into the receiver's terminal, with the id read from the file name. The signal carries no content, so it has no length or quoting limits.
+The router's own terminal id sits in `master-terminal-id__<id>` in the `.herdr-super-agent/` directory. To reach the other side, a party appends to `chat-history.md` and then types one fixed signal into the receiver's terminal, with the id read from the file name. The signal carries no content, so it has no length or quoting limits.
 
 ## Requirements
 

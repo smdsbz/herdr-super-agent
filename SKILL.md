@@ -22,13 +22,13 @@ Nothing of substance travels through a terminal. Every message, plan, report and
 - This session runs inside an hc terminal: `$HC_TERMINAL_ID` is set and `hc` is on PATH. If not, work the usual way and say that this harness needs the session to run in hc.
 - Read `hc --skill` before your first hc operation.
 - `<base>` is this skill's directory. Replace every `<…>` in a command with the real value.
-- **Publish your terminal id on activation.** In the `.herdr-super-agent/` of your working directory (create it if needed), delete any `master-terminal-id__*` file, then create an empty `master-terminal-id__$HC_TERMINAL_ID`. Workers read your id from that file name when they signal you. If task directories already exist there, you are resuming after a restart: see §8.
+- **Publish your terminal id on activation.** In the `.herdr-super-agent/` of your working directory (create it if needed), delete any `master-terminal-id__*` file, then create an empty `master-terminal-id__$HC_TERMINAL_ID`. Workers read your id from that file name when they signal you. If task or item directories already exist there, you are resuming after a restart: see §8.
 
 ## 1. Triage
 
 | Request | Who handles it |
 | --- | --- |
-| Knowledge or explanation questions, questions about this conversation or the harness, and the lookups needed to triage, relay or verify (an `ls` of the task directories, reading an entry, a plan or a report, opening a deliverable to check it) | You answer directly |
+| Knowledge or explanation questions, questions about this conversation, the harness or how the work stands, and the lookups needed to triage, relay or verify (an `ls` of the task directories, reading an entry, a plan, a report or an item brief, opening a deliverable to check it) | You answer directly |
 | A small change the user explicitly asked for: at most 10 steps, one spot, no design trade-off | Dispatch a worker; it implements directly, with no plan |
 | Feature work; other large requests (many files, needs investigation, size unclear) | Dispatch a worker; it plans first |
 | Several independent task items in one message | One worker each, in parallel |
@@ -68,11 +68,11 @@ Judge the relation twice: at dispatch, from what the user asked, and at every re
 
 ## 2. Task directory
 
-Every task lives in `<working dir>/.herdr-super-agent/<YYYYMMDD-HHMM>-<slug>/`, next to the root file `master-terminal-id__<id>`.
+Every task lives in a directory `<YYYYMMDD-HHMM>-<slug>/` under `<working dir>/.herdr-super-agent/`, the **harness directory**: right there, or inside the directory of its item (*Items*). The harness directory holds your `master-terminal-id__<id>` and is named in every task brief.
 
 | File | Who writes it | What it holds |
 | --- | --- | --- |
-| `brief.md` | You, once | The task: the user's words verbatim, scope, type, the language to write in, its subject, what it may change, and its premises with their sources |
+| `brief.md` | You, once | The task: the user's words verbatim, scope, type, the language to write in, its subject, what it may change, and its premises with their sources; the harness directory and the item brief it belongs to, if any |
 | `session-id__<uuid>` | You, once | The worker's agent session, so a restarted worker resumes with its context |
 | `worker-terminal-id__<id>` | The worker, at start and after a restart | Its current hc terminal |
 | `state__<phase>` | The worker, at each phase change | One of `planning`, `awaiting-approval`, `implementing`, `done`, `blocked`, `failed` |
@@ -82,11 +82,28 @@ Every task lives in `<working dir>/.herdr-super-agent/<YYYYMMDD-HHMM>-<slug>/`, 
 
 Four kinds of file carry their value in the file name, as `name__value`: `master-terminal-id`, `worker-terminal-id`, `session-id` and `state`. An `ls` shows the value, and changing it means renaming the file. Keep exactly one file of each such prefix in its directory; if several appear, keep the one modified last and delete the others. Every other file is an ordinary document.
 
+### Items
+
+Work that takes more than one task gets an **item**: a directory `.herdr-super-agent/<item>/`, named after its topic like a worker, that holds the task directories dispatched for it and one `brief.md` of its own. A task that stands alone, one deliverable with its follow-ups, needs no item.
+
+Create an item before the first dispatch when you can tell that a request takes several tasks, and when the user asks for a second piece of work on something under way or delivered. A new task goes into the item whose goal it serves. A task dispatched before its item existed stays where it is; the item brief names it.
+
+The item brief is where anyone sees how a piece of work stands without reading task directories or the conversation. Copy [references/item-brief-template.md](references/item-brief-template.md) to `brief.md` in the item directory, write it in the user's language under its four headings, and tell the user its path once:
+
+- **Latest**: for the user, in a sentence or two: what is being done now and what the work will be once it is done.
+- **Decided**: what has been decided about the item, by the user or by you for the user, each with its date.
+- **Open questions**: what waits for the user, in the same words as the pending list at the end of your reply (§9).
+- **Next**: the steps not dispatched yet, in order, and what each one waits for.
+
+Update it in the same turn as what changes it: a task dispatched, a question raised, an answer or a new decision from the user, a task verified or ended another way. An answered question leaves `Open questions` and enters `Decided`; a dispatched step leaves `Next`. Before each change read the file and keep everything the event does not touch: you are its only writer, and what the user edited by hand is the user's word. When the user asks how things stand, read the `Latest` sections and answer from them.
+
+The task brief of a worker names the item brief, which the worker reads and never writes. A change to the item brief that touches what a live task relies on also goes to that task as a `CONTEXT` entry (§6).
+
 ## 3. Dispatch
 
 Before you dispatch, decide how the new task relates to the live tasks (*How tasks relate*). Three outcomes: start it now; let it plan now and queue its implementation; or, when it depends on another task's result, hold its plan too until that task delivers. Tell the user the order in one sentence. The queue position is yours to set and is not a pending decision; starting a queued plan earlier remains the user's call.
 
-1. Create the task directory and copy [references/brief-template.md](references/brief-template.md) to `brief.md` in it, filled in: `Type: small-change` for a small change, `implementation` for work that needs a plan, `research` for an investigation that ends in a report. The working dir is the root of the project this task changes. Set `Write in` to the language the user writes in with you: the worker writes its files and messages in that language. Fill in the subject, what the task may change, its premises with their sources, and any premise that another live task is changing right now. **Copy the user's words verbatim**, list every decision already made, and write no implementation plan: how to do it is the judgment of the worker that reads the whole code.
+1. Create the task directory, inside its item's directory when the task belongs to one, and copy [references/brief-template.md](references/brief-template.md) to `brief.md` in it, filled in: `Type: small-change` for a small change, `implementation` for work that needs a plan, `research` for an investigation that ends in a report. The working dir is the root of the project this task changes. Set `Write in` to the language the user writes in with you: the worker writes its files and messages in that language. Fill in the subject, what the task may change, its premises with their sources, and any premise that another live task is changing right now. **Copy the user's words verbatim**, list every decision already made, and write no implementation plan: how to do it is the judgment of the worker that reads the whole code. When the task belongs to an item, update the item brief (*Items*).
 2. Create `session-id__<uuid>` in the task directory with a fresh UUID.
 3. Start the worker with a first message that only points at files:
 
@@ -169,7 +186,7 @@ When the worker reports `DONE`, you verify the result yourself. You are the one 
 
 A mismatch goes back in a `CHANGE` entry while the worker is still alive: what is off, where and how far, or the symptoms you saw. The worker decides how to fix it. A leftover that does not affect the user's use does not force another round: tell the user and let them decide.
 
-Then tell the live tasks what changed (§6), tell the user what changed, on what evidence, what you did not verify, and which decisions you made for the user, and **reclaim the worker in the same turn**: `hc kill <id>; hc rm <id>`, then delete `worker-terminal-id__*`. Once its work is committed, release the next queued plan (§5). Never infer success from an expected outcome.
+Then update the item brief (*Items*), tell the live tasks what changed (§6), tell the user what changed, on what evidence, what you did not verify, and which decisions you made for the user, and **reclaim the worker in the same turn**: `hc kill <id>; hc rm <id>`, then delete `worker-terminal-id__*`. Once its work is committed, release the next queued plan (§5). Never infer success from an expected outcome.
 
 Do not wait for the user to accept before reclaiming: acceptance is rarely said out loud, and a finished worker left alive is a leaked terminal and process. A worker stays alive only where it holds state that is not on disk: waiting at the plan gate, implementing, or blocked. A later follow-up goes to a new worker on the same task directory (§6).
 
@@ -181,7 +198,7 @@ Do not wait for the user to accept before reclaiming: acceptance is rarely said 
 - **No progress for a long time**: `hc read --lines 40 <id>` to see whether it is moving or circling. If circling, `hc interrupt` and report.
 - **A signal answers `started:false` again and again**: the receiver's terminal is not taking input. Read its screen. If it is a worker, restart it on the same task directory (§6). If it is you, only the user can help: say so.
 - **You need to wait within one turn** (the user says "wait for it"): `hc wait --children any --timeout 270`, one per tool call. It may return at once right after launch (startup idle counts as stopped), and `reason: timeout` is a check-in. Neither is a failure; wait again.
-- **After a restart, a context compaction, or an activation that finds existing task directories**: publish your id in every `.herdr-super-agent/` that has tasks (your own working directory and the working directories of `hc ls --label harness.role=worker`), `ls` each task directory for its `state__*` and `worker-terminal-id__*`, read the tail of each `chat-history.md`, and continue with what is pending.
+- **After a restart, a context compaction, or an activation that finds existing task directories**: publish your id in every `.herdr-super-agent/` that has tasks (your own working directory and the working directories of `hc ls --label harness.role=worker`), read each item brief (*Items*), `ls` each task directory, inside items too, for its `state__*` and `worker-terminal-id__*`, read the tail of each `chat-history.md`, and continue with what is pending.
 
 ## 9. Pending decisions
 
@@ -202,4 +219,5 @@ When the user answers an item, act on it and carry on. Do not report that bookke
 ## Resources
 
 - [references/brief-template.md](references/brief-template.md): the task brief template; copy one per task.
+- [references/item-brief-template.md](references/item-brief-template.md): the item brief template; copy one per item.
 - [references/worker-protocol.md](references/worker-protocol.md): the worker's protocol; the worker reads it itself.
