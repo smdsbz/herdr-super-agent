@@ -1,6 +1,6 @@
 ---
 name: herdr-super-agent
-description: A Router–Worker harness on herdr-core, a simplified take on DeepSeek's super-agent. The main agent acts as the router (front desk) and delegates every change, however small, to an hc worker. Use only when the user invokes it explicitly (/herdr-super-agent). Once enabled, small changes are implemented directly by workers, and feature work and other large requests go to workers that plan first and implement after approval, while simple knowledge questions are still answered by the main agent.
+description: A Router–Worker harness on herdr-core. The main agent acts as the router (front desk) and delegates every change, however small, to an hc worker. Use only when the user invokes it explicitly (/herdr-super-agent). Once enabled, small changes are implemented directly by workers, and feature work and other large requests go to workers that plan first and implement after approval, while simple knowledge questions are still answered by the main agent.
 license: MIT
 compatibility: Requires herdr-core (hc) on PATH, a session running inside an hc terminal, and an interactive agent CLI for workers that runs unattended and can resume a session by id (tested with Qoder CLI).
 metadata:
