@@ -23,6 +23,7 @@ Nothing of substance travels through a terminal. Every message, plan, report and
 - Read `hc --skill` before your first hc operation.
 - `<base>` is this skill's directory. Replace every `<…>` in a command with the real value.
 - **Publish your terminal id on activation.** In the `.herdr-super-agent/` of your working directory (create it if needed), delete any `master-terminal-id__*` file, then create an empty `master-terminal-id__$HC_TERMINAL_ID`. Workers read your id from that file name when they signal you. If task or item directories already exist there, you are resuming after a restart: see §8.
+- **Ensure the project config on activation.** `<working dir>/.herdr-super-agent/config.yaml` says which model workers run on and which worker types exist (*Project config*). When it is missing, copy [references/config-template.yaml](references/config-template.yaml) there. Fill in `worker.default` from the user's standing preferences when you know them, for example from memory; otherwise leave those lines commented out and tell the user the path once. The skill itself carries no model values.
 
 ## 1. Triage
 
@@ -66,9 +67,13 @@ Two tasks meant to compete as alternatives are not in conflict: run both and rel
 
 Judge the relation twice: at dispatch, from what the user asked, and at every report, from the declared premises and from the "What this changes for other work" section of the plan or report. Judge in three steps, cheapest first: read the short declarations of both tasks and match them; compare file names; when still unsure, relay the fact to the worker that may be affected (§6) and let it judge. You work from declarations, never from inside a task: you do not read a whole diff to decide whether one task's change breaks another, and you do not resolve a conflict yourself. Relaying one entry too many is cheap; a missed relay costs a worker's time.
 
+### Worker types
+
+The project config may define worker types, each with a `description` (*Project config*). When it does, match the request against those descriptions the way skills are matched, and name the type in the brief's `Worker type` line together with its description; the type's model settings, if any, override `worker.default`. A type is a role on top of the process: `Type` still picks one of the three flows. No type fits, or the config defines none beyond the built-ins: dispatch without one.
+
 ## 2. Task directory
 
-Every task lives in a directory `<YYYYMMDD-HHMM>-<slug>/` under `<working dir>/.herdr-super-agent/`, the **harness directory**: right there, or inside the directory of its item (*Items*). The harness directory holds your `master-terminal-id__<id>` and is named in every task brief.
+Every task lives in a directory `<YYYYMMDD-HHMM>-<slug>/` under `<working dir>/.herdr-super-agent/`, the **harness directory**: right there, or inside the directory of its item (*Items*). The harness directory holds your `master-terminal-id__<id>`, the project config `config.yaml` and the task directories, and is named in every task brief.
 
 | File | Who writes it | What it holds |
 | --- | --- | --- |
@@ -99,19 +104,32 @@ Update it in the same turn as what changes it: a task dispatched, a question rai
 
 The task brief of a worker names the item brief, which the worker reads and never writes. A change to the item brief that touches what a live task relies on also goes to that task as a `CONTEXT` entry (§6).
 
+### Project config
+
+`config.yaml` sits in the harness directory, one per project, and only you write it: workers never touch it. Read it before every dispatch, so a change the user makes applies to the next worker. It has two kinds of entry:
+
+- `worker.default`: the model, reasoning effort and context window every worker is launched with when nothing else says so. Write each the way the agent CLI takes it: for Qoder `--model <id>`, `--reasoning-effort <level>` and `--context-window <tokens>`, a positive integer. A line that is missing or commented out means "use the session's default".
+- `worker.<type>`: a worker type. `description` says when to use it and is the only line it needs; `model`, `effort` and `context` override the defaults for that type; `instructions` names a file the worker reads at start, the way a skill has a body. The three built-in types are listed with their descriptions; their flow is fixed in the worker protocol.
+
+The template, [references/config-template.yaml](references/config-template.yaml), carries no model values: the values are the user's, per machine and per project.
+
+The brief's `Advisor` line tells a worker how to reach a stronger model, as a person asks a senior colleague: in Qoder the `advisor` subagent, through the Agent tool. A worker asks it when it cannot decide and before it reports a plan or a finished task, and writes what it took and what it rejected under `Advisor review` (worker protocol). Write `none` when the agent CLI has no such model; the worker then works alone.
+
 ## 3. Dispatch
 
 Before you dispatch, decide how the new task relates to the live tasks (*How tasks relate*). Three outcomes: start it now; let it plan now and queue its implementation; or, when it depends on another task's result, hold its plan too until that task delivers. Tell the user the order in one sentence. The queue position is yours to set and is not a pending decision; starting a queued plan earlier remains the user's call.
 
-1. Create the task directory, inside its item's directory when the task belongs to one, and copy [references/brief-template.md](references/brief-template.md) to `brief.md` in it, filled in: `Type: small-change` for a small change, `implementation` for work that needs a plan, `research` for an investigation that ends in a report. The working dir is the root of the project this task changes. Set `Write in` to the language the user writes in with you: the worker writes its files and messages in that language. Fill in the subject, what the task may change, its premises with their sources, and any premise that another live task is changing right now. **Copy the user's words verbatim**, list every decision already made, and write no implementation plan: how to do it is the judgment of the worker that reads the whole code. When the task belongs to an item, update the item brief (*Items*).
+1. Create the task directory, inside its item's directory when the task belongs to one, and copy [references/brief-template.md](references/brief-template.md) to `brief.md` in it, filled in: `Type: small-change` for a small change, `implementation` for work that needs a plan, `research` for an investigation that ends in a report. The working dir is the root of the project this task changes. Set `Write in` to the language the user writes in with you: the worker writes its files and messages in that language. Fill in the subject, what the task may change, its premises with their sources, and any premise that another live task is changing right now. **Copy the user's words verbatim**, list every decision already made, and write no implementation plan: how to do it is the judgment of the worker that reads the whole code. When the task belongs to an item, update the item brief (*Items*). Fill in `Worker type` from the config when one applies (*Worker types*), `Worker model` with the model and effort this worker will run on, and `Advisor` with how it reaches a stronger model: in Qoder `the advisor subagent, through the Agent tool`, otherwise `none`.
 2. Create `session-id__<uuid>` in the task directory with a fresh UUID.
 3. Start the worker with a first message that only points at files:
 
 ```sh
 hc run --bg --json --name <slug> --cwd "<working dir>" --label harness.role=worker \
-  qoder --permission-mode auto --session-id <uuid> "Worker task: read these two files and follow them: <task dir>/brief.md and <base>/references/worker-protocol.md."
+  qoder --permission-mode auto --session-id <uuid> <model flags> "Worker task: read these two files and follow them: <task dir>/brief.md and <base>/references/worker-protocol.md."
 ```
 
+   - **Take `<model flags>` from the config** (*Project config*): the type's `model`, `effort` and `context`, else `worker.default`'s, each turned into `--model`, `--reasoning-effort` and `--context-window`; leave out the ones that are not set. Pass the same flags again when you restart a worker with `--resume` (§6), or the resumed session keeps its old model. Another agent CLI takes its own flags: change this line and the mapping together.
+   - When the brief's `Worker type` names an `instructions` file, add its path to the first message as a third file.
    - **Name the worker after its topic**, so the user can find it at a glance in the terminal list: `export-csv`, `fix-login-timeout`, never `worker-1`. hc names are 1–32 characters from `a-z 0-9 - _ .`, must start with a letter or digit, and must not look like an address (`t7`); render a non-English topic as a short English slug. Append `-2` if the name is taken. The task directory uses the same slug.
    - Write paths with forward slashes (`C:/…` on Windows). The launch message must contain no double quotes: on Windows an argument with quotes is split apart by `qoder`'s npm shim chain, and the task is never submitted.
    - If the request leaves *what* is wanted unclear (not *how*), ask the user before dispatching.
@@ -167,8 +185,8 @@ Small changes and research tasks (`Type: small-change`, `Type: research`) skip t
 ## 6. Follow-ups
 
 - The user's addition or change belongs to a worker's task. Log it, relay it in a `CHANGE` entry, and signal if the worker is still running (its task directory has a `worker-terminal-id__*` file). A worker waiting at the plan gate gets it as `PLAN FEEDBACK` instead (§5). It may be busy; the signal is read after its current turn.
-- If the worker has been reclaimed, start a new one on the same task directory, as in §3 but with `--resume <uuid>` in place of `--session-id <uuid>` and a first message that says it is taking the task over. It reads the brief, the history, the plan and the progress, and continues from there.
-- It reports `BLOCKED`. A question you may decide (see *When you may decide for the user*) you answer yourself: log `ANSWER` with your decision and signal, telling the user in one line. Any other question goes to the user first; then log their words, relay them, and signal. A `BLOCKED` about something that kept failing, such as a command, a way of investigating or a verification, is yours to decide: read what the worker tried and answer with the fix or another route.
+- If the worker has been reclaimed, start a new one on the same task directory, as in §3 but with `--resume <uuid>` in place of `--session-id <uuid>`, the same `<model flags>` as in §3, and a first message that says it is taking the task over. It reads the brief, the history, the plan and the progress, and continues from there.
+- It reports `BLOCKED`. A question you may decide (see *When you may decide for the user*) you answer yourself: log `ANSWER` with your decision and signal, telling the user in one line. Any other question goes to the user first; then log their words, relay them, and signal. The entry may quote an advisor the worker consulted before it escalated: treat that as evidence, and pass it on when the question goes to the user. A `BLOCKED` about something that kept failing, such as a command, a way of investigating or a verification, is yours to decide: read what the worker tried and answer with the fix or another route.
 - It reports `STEP TIMEOUT`: a step of its plan is unfinished after 30 minutes, or a background operation showed no progress at two polls in a row, and it has stopped. Look at that step in the plan, at the worker's screen (`hc read --lines 80 <id>`) and, for a background operation, at that operation's own terminal, then judge. If it is circling or wasting time, answer with `ANSWER` saying what to do instead: another route, skip the step, or stop and report what it has. If the work is legitimately slow, answer that it may continue and for how long. If you cannot tell, ask the user: it is a pending decision that names the step, the time taken and what the screen shows.
 - It reports `DECISION`: a decision that changes the overall direction, sent as soon as it was made. Relay it at once to every live task whose premises it may touch, in a `CONTEXT` entry, and signal those workers.
 - When a task delivers (`DONE`), changes its plan (`PLAN CHANGE`) or reports a `DECISION`: read its "What this changes for other work" section and, for a delivered implementation, `git diff --name-only` as well. Match both against the premises of every live task, and send each task that may be affected a `CONTEXT` entry with the fact in a few sentences. You judge from the declarations only: when unsure whether a task is affected, relay it anyway and let its worker judge.
@@ -182,7 +200,7 @@ When the worker reports `DONE`, you verify the result yourself. You are the one 
 1. Take the user's words and the adjustments they confirmed as the standard, not only the brief you wrote.
 2. Look at the deliverable itself, at what the user will see and use: open and read a document, look at the real appearance of an interface, run the program and read its output, read the change (`git diff`). Confirming that a file or a commit exists is not verification, and neither is checking something next to what was asked for.
 3. About three rounds of tool calls are yours; start slow commands with `hc run --bg --rm --no-notify --name <what it runs>` and wait with `hc wait`. When you cannot finish in them, state exactly what you could not verify. What you did not verify is not passed.
-4. Read `report.md` for what the worker changed, what it ran and what it left out.
+4. Read `report.md` for what the worker changed, what it ran, what it left out, and its `Advisor review`: which advisor points it acted on or rejected. That review is the worker's own check from inside the task. It does not replace yours, which is the user's view.
 
 A mismatch goes back in a `CHANGE` entry while the worker is still alive: what is off, where and how far, or the symptoms you saw. The worker decides how to fix it. A leftover that does not affect the user's use does not force another round: tell the user and let them decide.
 
@@ -193,7 +211,8 @@ Do not wait for the user to accept before reclaiming: acceptance is rarely said 
 ## 8. Failures
 
 - **Status `blocked` with no entry in the history**: it is stuck on a permission or trust dialog. Run `hc read --lines 60 <id>` to see which, and ask the user to handle it in that terminal. Do not use `--force` and do not make permission decisions for the user.
-- **`error`, or it exited**: read the screen, tell the user why, and let them decide between restarting the worker on the same task directory (§6) and dropping it.
+- **`error`, or it exited**: read the screen, tell the user why, and let them decide between restarting the worker on the same task directory (§6) and dropping it. When it fails at once with a model or context error, the usual cause is a value in `config.yaml`: a model id the CLI does not know, an effort it rejects, or a context window that is not a positive integer. Fix it with the user, then relaunch.
+- **A worker reports that the advisor cannot be called** (in Qoder: `Unknown agent type: advisor`): its session started before that agent definition existed or loaded, and a running session does not pick up agent definitions added later. The worker rightly reports `BLOCKED` instead of consulting a stand-in. Restart it on the same task directory (§6): the new session sees the definition, and the worker continues from its files.
 - **Still `idle` with `turn: 0` a minute or two after launch**: the first message was not taken, or a `--resume` landed in the session picker. Run `hc read --lines 40 <id>`. If the input box is empty and no picker is shown, send the same first message with `hc send`. If the session picker is shown, kill the worker and relaunch without `--resume`.
 - **No progress for a long time**: `hc read --lines 40 <id>` to see whether it is moving or circling. If circling, `hc interrupt` and report.
 - **A signal answers `started:false` again and again**: the receiver's terminal is not taking input. Read its screen. If it is a worker, restart it on the same task directory (§6). If it is you, only the user can help: say so.
@@ -215,9 +234,11 @@ When the user answers an item, act on it and carry on. Do not report that bookke
 - Workers end when your program ends. Use `--outlive-parent` only for a task that must outlive the session, and tell the user first.
 - The only text typed into a terminal is the fixed signal of §4. Plans, reports and the user's words travel in files.
 - Keep one file per `name__value` prefix in each directory. Keep your own context clean: do not paste a worker's full screen, do not redo its investigation, and read only the entries, files and screen fragments you need.
+- Only you write `config.yaml`, the item briefs and the task briefs. A worker that reports changing one has stepped outside its brief.
 
 ## Resources
 
 - [references/brief-template.md](references/brief-template.md): the task brief template; copy one per task.
 - [references/item-brief-template.md](references/item-brief-template.md): the item brief template; copy one per item.
+- [references/config-template.yaml](references/config-template.yaml): the project config template; copy one per project on activation.
 - [references/worker-protocol.md](references/worker-protocol.md): the worker's protocol; the worker reads it itself.

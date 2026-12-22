@@ -1,0 +1,28 @@
+# herdr-super-agent project config.
+# One per project: <working dir>/.herdr-super-agent/config.yaml
+# Only the router writes it; the user edits it by hand any time, and the next worker launched picks up the change.
+# No model values ship with the skill: they are the user's, per machine and per project.
+
+worker:
+  # Every worker is launched with these, unless its type overrides one of them.
+  # Write each the way the agent CLI takes it (Qoder: --model, --reasoning-effort, --context-window).
+  # A commented-out line means "use the session's default".
+  default: {}
+    # model: <the CLI's model id>
+    # effort: low | medium | high | xhigh | max
+    # context: <context window in tokens, a positive integer>
+
+  # Built-in types. Their flow is fixed in the worker protocol; the description is what the router matches on.
+  implementation:
+    description: Feature work and other large requests; the worker plans first and implements after approval.
+  small-change:
+    description: A small change the user explicitly asked for, at most 10 steps in one spot with no design trade-off; implemented directly, with no plan.
+  research:
+    description: An investigation that ends in a report; no file in the working directory changes.
+
+  # Your own types: any name. description is required; model, effort and context override the defaults above;
+  # instructions is a file the worker reads at start, the way a skill has a body.
+  # reviewer:
+  #   description: Reviews a diff or a design against the user's words; reads only, never edits.
+  #   instructions: workers/reviewer.md
+  #   model: <the CLI's model id>
