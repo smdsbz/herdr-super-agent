@@ -114,14 +114,14 @@ Each project has one config file, `<working dir>/.herdr-super-agent/config.yaml`
 - `worker.default`: the model, reasoning effort and context window every worker is launched with. Workers can therefore run on a cheap, fast model while the main agent keeps the stronger one.
 - `worker.<type>`: a worker type, with a `description` the router matches requests against, optional model settings that override the defaults, and an optional `instructions` file the worker reads at start. The three built-in types (`implementation`, `small-change`, `research`) are listed there too.
 
-A worker on a fast model has a second line of defense: an advisor. When it cannot decide, and again before it reports a plan or a finished task, it consults a stronger model, weighs the advice against its own evidence, and writes what it took and what it rejected under `Advisor review`. The router still verifies the result itself: the advisor review only cuts down the rounds of rework. In Qoder the advisor is a subagent named `advisor`; without one the brief says so and the worker works alone.
+A worker on a fast model has a second line of defense: an advisor. When it cannot decide, and again before it reports a plan or a finished task, it consults a stronger model, weighs the advice against its own evidence, and writes what it took and what it rejected under `Advisor review`. The router still verifies the result itself: the advisor review only cuts down the rounds of rework. With an agent CLI that has subagents, the advisor is one named `advisor`; without one the brief says so and the worker works alone.
 
 The skill ships no model values: they are yours, per machine and per project.
 
 ## Requirements
 
 - herdr-core (`hc`) on `PATH`, and a session that runs inside an hc terminal (`$HC_TERMINAL_ID` is set).
-- An interactive agent CLI for the workers that runs unattended, can run `hc send`, and can resume a session by id. Tested with Qoder CLI (`qoder --permission-mode auto`, `--session-id`, `--resume`). To use another CLI, change the launch command in `SKILL.md`.
+- An interactive agent CLI for the workers that runs unattended, can run `hc send`, and can resume a session by id. Tested with Qoder CLI. Everything specific to one CLI lives in `references/agent-cli.md`; to use another CLI, edit that file.
 
 ## Install
 
