@@ -13,6 +13,8 @@
 
 A worker consults an advisor through its agent tool with the type `advisor`, a user-level subagent definition (`~/.qoder/agents/advisor.md`) whose model is stronger than the workers'. The brief's `Advisor` line reads: `the advisor subagent, through the Agent tool`. When no such definition exists, write `none`.
 
+The skill ships a ready definition at [advisor-agent.md](advisor-agent.md): place it in the agents directory above and fill in `model` and `effort` — a model stronger than the workers', an effort not lower than theirs. Whether to install it, where, and on which model is between the CLI's owner and the user; the skill sets no policy.
+
 ## Known behaviour
 
 - The first message must contain no double quotes: on Windows an argument with quotes is split apart by the npm shim chain, and the task is never submitted.

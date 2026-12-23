@@ -114,7 +114,7 @@ The task brief of a worker names the item brief, which the worker reads and neve
 
 The template, [references/config-template.yaml](references/config-template.yaml), carries no model values: the values are the user's, per machine and per project.
 
-The brief's `Advisor` line tells a worker how to reach a stronger model, as a person asks a senior colleague: the way the agent CLI notes give it, usually a subagent that runs on a stronger model. A worker asks it when it cannot decide and before it reports a plan or a finished task, and writes what it took and what it rejected under `Advisor review` (worker protocol). Write `none` when the agent CLI has no such model; the worker then works alone.
+The brief's `Advisor` line tells a worker how to reach a stronger model, as a person asks a senior colleague: the way the agent CLI notes give it, usually a subagent that runs on a stronger model. A worker asks it when it cannot decide and before it reports a plan or a finished task, and writes what it took and what it rejected under `Advisor review` (worker protocol). Write `none` when the agent CLI has no such model; the worker then works alone. The skill ships a ready advisor definition at [references/advisor-agent.md](references/advisor-agent.md); when the CLI has none and the user wants workers to consult one, that file goes into the CLI's agents directory with a stronger model (see the agent CLI notes).
 
 ## 3. Dispatch
 
