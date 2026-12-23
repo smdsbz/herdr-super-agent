@@ -5,7 +5,7 @@
 
 worker:
   # Every worker is launched with these, unless its type overrides one of them.
-  # Write each the way the agent CLI takes it; its notes (references/agent-cli.md) give the flags.
+  # Write each as a value the workers' agent CLI understands: a model id, an effort level, a context window in tokens.
   # A commented-out line means "use the session's default".
   default: {}
     # model: <the CLI's model id>

@@ -2,7 +2,7 @@
 name: herdr-super-agent
 description: A Router–Worker harness on herdr-core. The main agent acts as the router (front desk) and delegates every change, however small, to an hc worker. Use only when the user invokes it explicitly (/herdr-super-agent). Once enabled, small changes are implemented directly by workers, and feature work and other large requests go to workers that plan first and implement after approval, while simple knowledge questions are still answered by the main agent.
 license: MIT
-compatibility: Requires herdr-core (hc) on PATH, a session running inside an hc terminal, and an interactive agent CLI for workers that runs unattended and can resume a session by id. The CLI notes in references/agent-cli.md cover the one it is tested with.
+compatibility: Requires herdr-core (hc) on PATH, a session running inside an hc terminal, and an interactive agent CLI for workers that runs unattended, takes a pre-assigned session id and model flags, and can resume a session by id.
 metadata:
   author: smdsbz
 ---
@@ -22,7 +22,7 @@ Nothing of substance travels through a terminal. Every message, plan, report and
 - This session runs inside an hc terminal: `$HC_TERMINAL_ID` is set and `hc` is on PATH. If not, work the usual way and say that this harness needs the session to run in hc.
 - Read `hc --skill` before your first hc operation.
 - `<base>` is this skill's directory. Replace every `<…>` in a command with the real value.
-- `<cli>` stands for the worker's agent CLI. Everything specific to one CLI is in [references/agent-cli.md](references/agent-cli.md): read it before your first dispatch. It holds the launch and resume flags, the model flags, how a worker reaches an advisor, and the CLI's known behaviour. To use another CLI, edit that file and nothing else.
+- Workers run the same agent CLI as you, unattended, each in its own session: you know how your CLI does that. The skill states what a launch must achieve; the commands come from your own CLI.
 - **Publish your terminal id on activation.** In the `.herdr-super-agent/` of your working directory (create it if needed), delete any `master-terminal-id__*` file, then create an empty `master-terminal-id__$HC_TERMINAL_ID`. Workers read your id from that file name when they signal you. If task or item directories already exist there, you are resuming after a restart: see §8.
 - **Ensure the project config on activation.** `<working dir>/.herdr-super-agent/config.yaml` says which model workers run on and which worker types exist (*Project config*). When it is missing, copy [references/config-template.yaml](references/config-template.yaml) there. Fill in `worker.default` from the user's standing preferences when you know them, for example from memory; otherwise leave those lines commented out and tell the user the path once. The skill itself carries no model values.
 
@@ -109,12 +109,12 @@ The task brief of a worker names the item brief, which the worker reads and neve
 
 `config.yaml` sits in the harness directory, one per project, and only you write it: workers never touch it. Read it before every dispatch, so a change the user makes applies to the next worker. It has two kinds of entry:
 
-- `worker.default`: the model, reasoning effort and context window every worker is launched with when nothing else says so. Write each the way the agent CLI takes it; its notes give the flags, and a context window is a positive integer of tokens. A line that is missing or commented out means "use the session's default".
+- `worker.default`: the model, reasoning effort and context window every worker is launched with when nothing else says so. Write each as a value your CLI understands: a model id, an effort level, and a context window in tokens. A line that is missing or commented out means "use the session's default".
 - `worker.<type>`: a worker type. `description` says when to use it and is the only line it needs; `model`, `effort` and `context` override the defaults for that type; `instructions` names a file the worker reads at start, the way a skill has a body. The three built-in types are listed with their descriptions; their flow is fixed in the worker protocol.
 
 The template, [references/config-template.yaml](references/config-template.yaml), carries no model values: the values are the user's, per machine and per project.
 
-The brief's `Advisor` line tells a worker how to reach a stronger model, as a person asks a senior colleague: the way the agent CLI notes give it, usually a subagent that runs on a stronger model. A worker asks it when it cannot decide and before it reports a plan or a finished task, and writes what it took and what it rejected under `Advisor review` (worker protocol). Write `none` when the agent CLI has no such model; the worker then works alone. The skill ships a ready advisor definition at [references/advisor-agent.md](references/advisor-agent.md); when the CLI has none and the user wants workers to consult one, that file goes into the CLI's agents directory with a stronger model (see the agent CLI notes).
+The brief's `Advisor` line tells a worker how to reach a stronger model, as a person asks a senior colleague: a subagent or a command of your CLI that runs on a stronger model, named concretely so the worker can act without guessing. A worker asks it when it cannot decide and before it reports a plan or a finished task, and writes what it took and what it rejected under `Advisor review` (worker protocol). Write `none` when the agent CLI has no such model; the worker then works alone. The skill ships a ready advisor definition at [references/advisor-agent.md](references/advisor-agent.md); when the CLI has none and the user wants workers to consult one, that file goes into the CLI's agents directory with a stronger model (see the agent CLI notes).
 
 ## 3. Dispatch
 
@@ -126,13 +126,13 @@ Before you dispatch, decide how the new task relates to the live tasks (*How tas
 
 ```sh
 hc run --bg --json --name <slug> --cwd "<working dir>" --label harness.role=worker \
-  <cli> <launch flags from its notes> <model flags> "Worker task: read these two files and follow them: <task dir>/brief.md and <base>/references/worker-protocol.md."
+  <run your agent CLI unattended, with the session id pre-assigned, plus the model flags> "Worker task: read these two files and follow them: <task dir>/brief.md and <base>/references/worker-protocol.md." 
 ```
 
-   - **Take `<model flags>` from the config** (*Project config*): the type's `model`, `effort` and `context`, else `worker.default`'s, each turned into the CLI's model flags (its notes); leave out the ones that are not set. Pass the same flags again when you restart a worker (§6), or the resumed session keeps its old model.
+   - **Take `<model flags>` from the config** (*Project config*): the type's `model`, `effort` and `context`, else `worker.default`'s, in the flags your CLI takes; leave out the ones that are not set. Pass the same flags again when you restart a worker (§6), or the resumed session keeps its old model.
    - When the brief's `Worker type` names an `instructions` file, add its path to the first message as a third file.
    - **Name the worker after its topic**, so the user can find it at a glance in the terminal list: `export-csv`, `fix-login-timeout`, never `worker-1`. hc names are 1–32 characters from `a-z 0-9 - _ .`, must start with a letter or digit, and must not look like an address (`t7`); render a non-English topic as a short English slug. Append `-2` if the name is taken. The task directory uses the same slug.
-   - Write paths with forward slashes (`C:/…` on Windows). The launch message must contain no double quotes: some CLIs split such an argument apart on Windows, and the task is never submitted (see the notes).
+   - Write the paths the way your CLI expects them, and keep the first message to bare file paths: everything of substance travels in the files, so nothing in the message itself can be mangled in transit.
    - If the request leaves *what* is wanted unclear (not *how*), ask the user before dispatching.
 4. Tell the user in one sentence the worker's name and what it does first. That name is how they find the topic again: its row in their hc client, or `hc attach <slug>`.
 5. **End the turn.** The worker's signal arrives as your next input and wakes you. Do not sleep and do not poll.
@@ -186,7 +186,7 @@ Small changes and research tasks (`Type: small-change`, `Type: research`) skip t
 ## 6. Follow-ups
 
 - The user's addition or change belongs to a worker's task. Log it, relay it in a `CHANGE` entry, and signal if the worker is still running (its task directory has a `worker-terminal-id__*` file). A worker waiting at the plan gate gets it as `PLAN FEEDBACK` instead (§5). It may be busy; the signal is read after its current turn.
-- If the worker has been reclaimed, start a new one on the same task directory, as in §3 but with the CLI's resume flag in place of its session flag (its notes), the same `<model flags>` as in §3, and a first message that says it is taking the task over. It reads the brief, the history, the plan and the progress, and continues from there.
+- If the worker has been reclaimed, start a new one on the same task directory, as in §3 but resuming the session instead of starting it, with the same `<model flags>` as in §3, and a first message that says it is taking the task over. It reads the brief, the history, the plan and the progress, and continues from there.
 - It reports `BLOCKED`. A question you may decide (see *When you may decide for the user*) you answer yourself: log `ANSWER` with your decision and signal, telling the user in one line. Any other question goes to the user first; then log their words, relay them, and signal. The entry may quote an advisor the worker consulted before it escalated: treat that as evidence, and pass it on when the question goes to the user. A `BLOCKED` about something that kept failing, such as a command, a way of investigating or a verification, is yours to decide: read what the worker tried and answer with the fix or another route.
 - It reports `STEP TIMEOUT`: a step of its plan is unfinished after 30 minutes, or a background operation showed no progress at two polls in a row, and it has stopped. Look at that step in the plan, at the worker's screen (`hc read --lines 80 <id>`) and, for a background operation, at that operation's own terminal, then judge. If it is circling or wasting time, answer with `ANSWER` saying what to do instead: another route, skip the step, or stop and report what it has. If the work is legitimately slow, answer that it may continue and for how long. If you cannot tell, ask the user: it is a pending decision that names the step, the time taken and what the screen shows.
 - It reports `DECISION`: a decision that changes the overall direction, sent as soon as it was made. Relay it at once to every live task whose premises it may touch, in a `CONTEXT` entry, and signal those workers.
@@ -214,7 +214,7 @@ Do not wait for the user to accept before reclaiming: acceptance is rarely said 
 - **Status `blocked` with no entry in the history**: it is stuck on a permission or trust dialog. Run `hc read --lines 60 <id>` to see which, and ask the user to handle it in that terminal. Do not use `--force` and do not make permission decisions for the user.
 - **`error`, or it exited**: read the screen, tell the user why, and let them decide between restarting the worker on the same task directory (§6) and dropping it. When it fails at once with a model or context error, the usual cause is a value in `config.yaml`: a model id the CLI does not know, an effort it rejects, or a context window that is not a positive integer. Fix it with the user, then relaunch.
 - **A worker reports that the advisor cannot be called** (for example `Unknown agent type: advisor`): its session started before that agent definition existed or loaded, and a running session does not pick up agent definitions added later. The worker rightly reports `BLOCKED` instead of consulting a stand-in. Restart it on the same task directory (§6): the new session sees the definition, and the worker continues from its files.
-- **Still `idle` with `turn: 0` a minute or two after launch**: the first message was not taken, or the resume landed in the session picker (see the agent CLI notes). Run `hc read --lines 40 <id>`. If the input box is empty and no picker is shown, send the same first message with `hc send`. If the session picker is shown, kill the worker and relaunch without resuming.
+- **Still `idle` with `turn: 0` a minute or two after launch**: the first message was not taken, or the resume landed in a session picker. Run `hc read --lines 40 <id>`. If the input box is empty and no picker is shown, send the same first message with `hc send`. If the session picker is shown, kill the worker and relaunch without resuming.
 - **No progress for a long time**: `hc read --lines 40 <id>` to see whether it is moving or circling. If circling, `hc interrupt` and report.
 - **A signal answers `started:false` again and again**: the receiver's terminal is not taking input. Read its screen. If it is a worker, restart it on the same task directory (§6). If it is you, only the user can help: say so.
 - **You need to wait within one turn** (the user says "wait for it"): `hc wait --children any --timeout 270`, one per tool call. It may return at once right after launch (startup idle counts as stopped), and `reason: timeout` is a check-in. Neither is a failure; wait again.
@@ -242,5 +242,4 @@ When the user answers an item, act on it and carry on. Do not report that bookke
 - [references/brief-template.md](references/brief-template.md): the task brief template; copy one per task.
 - [references/item-brief-template.md](references/item-brief-template.md): the item brief template; copy one per item.
 - [references/config-template.yaml](references/config-template.yaml): the project config template; copy one per project on activation.
-- [references/agent-cli.md](references/agent-cli.md): everything specific to the worker's agent CLI: launch and resume flags, model flags, how a worker reaches an advisor, known behaviour.
 - [references/worker-protocol.md](references/worker-protocol.md): the worker's protocol; the worker reads it itself.

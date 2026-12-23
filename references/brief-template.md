@@ -8,7 +8,7 @@
 - Item brief: <path of the item's brief.md when the task belongs to an item; otherwise "none">
 - Worker model: <the model and effort this worker is launched with, from config.yaml; "the session's default" when none is set>
 - Worker type: <name of a worker type from config.yaml and its description, when one applies; otherwise "none">
-- Advisor: <how the worker consults a stronger model, as the agent CLI notes give it; otherwise "none">
+- Advisor: <how the worker consults a stronger model in this agent CLI, named concretely; otherwise "none">
 - Write in: <the language the user writes in with the router, for example Chinese or English>
 - Subject: <what the task is about: the feature, area or decision>
 - What it may change: <files, and also decisions, directions, interfaces or rules>

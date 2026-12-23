@@ -121,7 +121,7 @@ The skill ships no model values: they are yours, per machine and per project.
 ## Requirements
 
 - herdr-core (`hc`) on `PATH`, and a session that runs inside an hc terminal (`$HC_TERMINAL_ID` is set).
-- An interactive agent CLI for the workers that runs unattended, can run `hc send`, and can resume a session by id. Tested with Qoder CLI. Everything specific to one CLI lives in `references/agent-cli.md`; to use another CLI, edit that file.
+- An interactive agent CLI for the workers that runs unattended, can run `hc send`, and can resume a session by id. Tested with Qoder CLI; the skill itself is CLI-agnostic â the router supplies its own launch commands.
 
 ## Install
 
