@@ -2,7 +2,7 @@
 
 A Router–Worker harness skill for coding agents, built on [herdr-core](https://github.com/herdrdev/herdr-core) (`hc`). It is a simplified take on DeepSeek's [super-agent](https://github.com/deepseek-ai/dsh-superagent-prototype).
 
-The way tasks are coordinated is borrowed from Bunny, the assistant of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code): tasks that change the same thing take turns, a task that needs another's result waits for it, and every task brief states what it relies on. So is the item brief: a piece of work that takes several tasks keeps one short file that says where it stands.
+The way tasks are coordinated is borrowed from Bunny, the assistant of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code): tasks that change the same thing take turns, a task that needs another's result waits for it, and every task brief states what it relies on. So are the item brief and the advisor: a piece of work that takes several tasks keeps one short file that says where it stands, and a worker on a cheap model consults a stronger advisor model when it cannot decide and before it reports a plan or a finished task.
 
 The main agent acts as the **router**. It talks to the user, triages, dispatches and relays results, and does none of the dispatched work itself, so its context stays free for the conversation. Every change, however small, goes to an **hc worker**: a child terminal started with `hc run --bg`, named after its topic and listed under the router's tab.
 
