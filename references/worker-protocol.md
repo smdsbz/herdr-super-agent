@@ -47,7 +47,7 @@ The message, as long as it needs to be. No ## lines inside it.
 
    `<n>` continues the numbering of the file. Your kinds are `PLAN READY`, `PLAN CHANGE`, `BLOCKED`, `STEP TIMEOUT`, `DECISION`, `FAILED` and `DONE`. Point at the files that hold the detail.
 2. Change `state__<phase>` to match: `awaiting-approval` after `PLAN READY` and `PLAN CHANGE`, `blocked` after `BLOCKED` and `STEP TIMEOUT`, `done` after `DONE`, `failed` after `FAILED`. A `DECISION` changes nothing: signal it and carry on.
-3. Signal the router, taking its id from the file name in the harness directory, then **end your turn**:
+3. Signal the router, taking its id from the file name in the harness directory. **End your turn only on `PLAN READY`, `PLAN CHANGE`, `BLOCKED`, `STEP TIMEOUT`, `DONE` or `FAILED`.** After a `DECISION` never end your turn: signal and carry on in the same turn.
 
 ```sh
 ls "<harness dir>"/master-terminal-id__*      # the directory the brief names
@@ -70,6 +70,7 @@ If `hc send` fails or answers `started:false` three times, stop trying: end your
 
   Such a background operation is the one kind of step that may run past 30 minutes; the plan says how long it is expected to take. At every poll, compare its output with the previous poll: two polls in a row with no progress at all mean stop and report at once, as a `STEP TIMEOUT` that says how long it has run and what it printed.
 - Know when a step started: note the time when you begin it, and check the clock at every poll and whenever a command returns.
+- Do not end your turn while a background operation you are waiting on is still unfinished: ending the turn stops your polls, and nothing is guaranteed to wake you. Keep polling inside your turn as above until it finishes, or until the two-dead-polls or 30-minute rule triggers.
 - A step that is still unfinished after 30 minutes is a `STEP TIMEOUT`. Stop working on it, leave the repository in a consistent state, and report which step it is, what you were doing, what you tried, and how things stand. Set `state__blocked`. Do not retry the step another way on your own: the router decides whether you continue, take another route, or stop.
 
 ## Retry limit
@@ -150,7 +151,7 @@ A signal means the history has new `master -> worker` entries. Read them and act
 - `APPROVED: …`: enter stage 2. What follows is the user's addition or an answer to an open question; follow it.
 - `PLAN FEEDBACK: …`: the user's comment, change request or question about your plan. For a comment or change, revise `plan.md`. For a question, answer it under a final heading `## Answers to the user` at the end of `plan.md` (the question, then your answer), and adjust the plan where the answer calls for it. Then report `PLAN READY` again.
 - `CHANGE (user, verbatim): …`: an addition or change from the user that arrives while you implement, or after you reported `DONE`; do it and report `DONE`.
-- `ANSWER: …`: the router's decision on your `BLOCKED` or `STEP TIMEOUT`; carry it out.
+- `ANSWER: …`: the router's answer to your `BLOCKED` or `STEP TIMEOUT`, or its instruction to continue after you ended a turn while work remained; carry it out.
 - `CONTEXT: …`: a fact from another task that may affect your premises; it grants nothing. Check your plan or your research direction against it. If it still holds, carry on. If it does not: an implementation task reports `PLAN CHANGE` and waits; a research task adjusts its direction, records the old and the new direction in `progress.md`, and carries on.
 
 `user -> master` entries are background: they are what the user said to the router, not instructions to you.

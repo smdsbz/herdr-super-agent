@@ -60,7 +60,7 @@ Nothing of substance travels through a terminal. Messages, plans, reports and pr
   ----- a file is written or read      ...... hc: a terminal is started, woken or stopped
 ```
 
-1. After each step, the side that acted ends its turn. Nobody waits or polls: the fixed signal is the next input that wakes the receiver.
+1. A worker ends its turn only when it hands control back (`PLAN READY`, `PLAN CHANGE`, `BLOCKED`, `STEP TIMEOUT`, `DONE`, `FAILED`); after `DECISION` it carries on. The fixed signal wakes the receiver.
 2. This is an `implementation` task. A `small-change` or `research` task goes from launch straight to `DONE`.
 3. After `DONE` the router looks at the deliverable itself before it reports to you, and reclaims the worker's terminal in the same turn.
 
@@ -145,7 +145,7 @@ The skill asks not to be selected on its own, but only an agent setting can enfo
 
 ## Not included
 
-- No background supervisor. A worker that stops making progress, or whose signal cannot be delivered, is handled by the router's failure rules, not by an automatic watchdog.
+- No separate background supervisor process. Instead, while a worker is planning or implementing, the router keeps a 30-minute countdown per worker through its own agent CLI's timer facility: it resets the countdown on each report, stops it at the plan gate, on a block or on reclaim, and on silence checks the worker itself. If the worker ended its turn without reporting, the router tells it to continue; if it is hung, the router interrupts and restarts its session. At most two automatic recoveries pass without a report from the worker before the router brings it to you; permission prompts and model quota errors always go to you. A CLI with no timer facility for the router falls back to manual checking. A worker's signal that cannot be delivered is handled by the worker protocol's failure rules.
 - No worktrees. Workers share the project directory, so work that would collide is sequenced instead of isolated.
 - No event sources (IM, GitHub) and no persistent ticket store.
 

@@ -135,7 +135,7 @@ hc run --bg --json --name <slug> --cwd "<working dir>" --label harness.role=work
    - Write the paths the way your CLI expects them, and keep the first message to bare file paths: everything of substance travels in the files, so nothing in the message itself can be mangled in transit.
    - If the request leaves *what* is wanted unclear (not *how*), ask the user before dispatching.
 4. Tell the user in one sentence the worker's name and what it does first. That name is how they find the topic again: its row in their hc client, or `hc attach <slug>`.
-5. **End the turn.** The worker's signal arrives as your next input and wakes you. Do not sleep and do not poll.
+5. **Arm its countdown (*Countdown for silent workers*, §6), then end the turn.** The worker's signal — or its countdown — arrives as your next input and wakes you. Do not sleep in your turn and do not poll.
 
 ## 4. Messages
 
@@ -157,7 +157,7 @@ ls "<dir>"/*terminal-id__*        # the part after __ is the id
 hc send <id> "herdr-super-agent: new entries in chat-history.md (<task dir>)"
 ```
 
-   The signal carries no content of its own, so it has no length or quoting limits. When one arrives as your next input, read the entries of that task that are newer than the last one you read.
+   The signal carries no content of its own, so it has no length or quoting limits. When one arrives as your next input, read the entries of that task that are newer than the last one you read, then reset or stop its countdown as its phase requires (*Countdown for silent workers*).
 
 3. When the user says something about an existing task (a decision, an answer, a change), first log their words as a `user -> master` entry, then relay them in a `master -> worker` entry.
 
@@ -191,8 +191,23 @@ Small changes and research tasks (`Type: small-change`, `Type: research`) skip t
 - It reports `STEP TIMEOUT`: a step of its plan is unfinished after 30 minutes, or a background operation showed no progress at two polls in a row, and it has stopped. Look at that step in the plan, at the worker's screen (`hc read --lines 80 <id>`) and, for a background operation, at that operation's own terminal, then judge. If it is circling or wasting time, answer with `ANSWER` saying what to do instead: another route, skip the step, or stop and report what it has. If the work is legitimately slow, answer that it may continue and for how long. If you cannot tell, ask the user: it is a pending decision that names the step, the time taken and what the screen shows.
 - It reports `DECISION`: a decision that changes the overall direction, sent as soon as it was made. Relay it at once to every live task whose premises it may touch, in a `CONTEXT` entry, and signal those workers.
 - When a task delivers (`DONE`), changes its plan (`PLAN CHANGE`) or reports a `DECISION`: read its "What this changes for other work" section and, for a delivered implementation, `git diff --name-only` as well. Match both against the premises of every live task, and send each task that may be affected a `CONTEXT` entry with the fact in a few sentences. You judge from the declarations only: when unsure whether a task is affected, relay it anyway and let its worker judge.
-- The user wants it paused: `hc interrupt <id>` (stops the current turn; the process stays).
-- To cancel for good: `hc kill <id>; hc rm <id>`, then delete the `worker-terminal-id__*` file.
+- The user wants it paused: `hc interrupt <id>` (stops the current turn; the process stays). Stop its countdown while it is paused; arm it again when it continues.
+- To cancel for good: `hc kill <id>; hc rm <id>`, then delete the `worker-terminal-id__*` file, and cancel its countdown.
+
+### Countdown for silent workers
+
+A worker that ends its turn while it still owes you work, or whose model or terminal hangs, never sends a signal. So every live worker gets a 30-minute countdown set through your own agent CLI's timer or scheduling feature. Do not hold your turn open to hold a timer: schedule a one-shot reminder that reaches you as input and names the task directory, and end your turn normally.
+
+- **Arm it** on dispatch and after any restart of the worker: one countdown per worker, never one shared timer — a worker that reports often must not keep resetting the clock of a silent one.
+- **Reset it** when that worker signals you and you have read its new `worker -> master` entries and its task is still `planning` or `implementing`: cancel its pending reminder and arm a fresh 30-minute one. Screen changes or `progress.md` writes do not reset it; a new report from the worker does.
+- **Stop it** when the task is `awaiting-approval` or `blocked` (it is rightly waiting for you or the user), and when you reclaim or cancel the worker. Cancel its pending reminder and do not arm another.
+- **When the countdown fires**, check read-only first: read `state__*` and the tail of `chat-history.md`, and look at the worker (`hc get`, `hc read --lines 40`).
+  - New `worker -> master` entries arrived since you armed it: handle them normally; the timer just raced with a report.
+  - The task is still `planning` or `implementing` and the worker's turn has ended (idle or done) with no new entry: it stopped working without reporting. Log an `ANSWER` telling it to continue from `progress.md` — and not to end its turn again while its work is unfinished — or to write `progress.md` and report `BLOCKED` if it cannot proceed. Signal, then arm a fresh countdown.
+  - It is `working` and its screen fragment matches what you recorded on an earlier countdown for this worker: `hc interrupt` it, then restart it on the same task directory resuming its session (§6, with the model flags from the config) with a first message naming its task directory and telling it to continue from `progress.md` and not to repeat the step that hung without checking it. Arm a fresh countdown.
+  - It is `working` and has no recorded fragment, or its screen has changed: it is moving (or first time seen). Record a short fragment of its screen, arm a fresh countdown, and do nothing else.
+- **Bounds on automatic recovery.** Permission or trust dialogs, and model quota, authentication or billing errors, are never handled by you: leave those to the user as in §8. Count automatic recoveries of the same task since its last `worker -> master` entry: after two recoveries with no report from the worker, cancel its countdown and bring the situation to the user with what you saw.
+- **If your CLI gives you no timer facility** you can call yourself, say so in one line when you dispatch: without one, a silent worker can only be found when the user asks.
 
 ## 7. Verification and wrap-up
 
